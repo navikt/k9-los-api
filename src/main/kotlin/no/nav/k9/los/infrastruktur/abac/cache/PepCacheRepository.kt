@@ -104,9 +104,7 @@ class PepCacheRepository(
     fun hent(område: Områder, eksternId: String, tx: TransactionalSession): PepCache? {
         return tx.run(
             queryOf("""
-                    SELECT omrade, ekstern_id, kode6, oppdatert,
-                        coalesce(kode7, kode7_eller_egen_ansatt) AS kode7,
-                        coalesce(egen_ansatt, kode7_eller_egen_ansatt) AS egen_ansatt
+                    SELECT omrade, ekstern_id, kode6, kode7, egen_ansatt, oppdatert
                     FROM OPPGAVE_PEP_CACHE WHERE omrade = :omrade AND ekstern_id = :ekstern_id
                 """, mapOf(
                     "omrade" to område.eksternId,

@@ -223,7 +223,6 @@ class OppgaveQueryRepository(
         val felter = hentAlleFelterMedMer(request.område, medKodeverk = false, tx)
             .associateBy { felt -> OmrådeOgKode(felt.oppgavefelt.område, felt.oppgavefelt.kode) }
 
-        // TODO(rød sone): Krev serververifisert kode 6-leir og legg til et obligatorisk SQL-vilkår utenfor filtertreet.
         val sqlBuilder = OppgaveQueryToSqlMapper.toSql(request, felter, now)
         loggSqlDebug(sqlBuilder)
         return tx.run(

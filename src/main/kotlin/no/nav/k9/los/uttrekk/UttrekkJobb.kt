@@ -16,7 +16,6 @@ class UttrekkJobb(
     fun kjørUttrekk(uttrekkId: Long) {
         try {
             val uttrekk = uttrekkTjeneste.startUttrekk(uttrekkId)
-            // TODO(rød sone): Hent kode 6-leiren fra saksbehandleren som bestilte uttrekket.
             val resultat = oppgaveQueryService.query(
                 QueryRequest(
                     område = uttrekk.område,

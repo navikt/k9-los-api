@@ -107,9 +107,7 @@ class PartisjonertOppgaveQuerySqlBuilderTest {
             listOf(PersonBeskyttelseType.KODE7.kode, PersonBeskyttelseType.EGEN_ANSATT.kode),
         )
 
-        assertTrue(builder.getQuery().contains(
-            "AND NOT (COALESCE(opc.kode7, opc.kode7_eller_egen_ansatt) OR COALESCE(opc.egen_ansatt, opc.kode7_eller_egen_ansatt))"
-        ))
+        assertTrue(builder.getQuery().contains("AND NOT (opc.kode7 OR opc.egen_ansatt)"))
     }
 
     @Test

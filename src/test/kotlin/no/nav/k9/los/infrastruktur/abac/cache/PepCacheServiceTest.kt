@@ -5,6 +5,7 @@ import assertk.assertions.*
 import com.fasterxml.jackson.databind.PropertyNamingStrategies
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.mockk.*
+import kotliquery.queryOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -48,10 +49,12 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.test.KoinTest
 import org.koin.test.get
+import org.postgresql.util.PSQLException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -209,6 +212,42 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         assertThat(oppdatert.kode7).isFalse()
         assertThat(oppdatert.egenAnsatt).isTrue()
         assertThat(oppdatert.kode7EllerEgenAnsatt).isTrue()
+    }
+
+    @Test
+    fun `PEP-cachen avviser skriving med bare den kombinerte verdien`() {
+        val txManager = get<TransactionalManager>()
+        val feil = assertThrows<PSQLException> {
+            txManager.transaction { tx ->
+                tx.run(queryOf(
+                    """
+                    insert into oppgave_pep_cache (omrade, ekstern_id, kode6, kode7_eller_egen_ansatt, oppdatert)
+                    values ('K9', 'gammel-pod', false, true, localtimestamp)
+                    """.trimIndent()
+                ).asUpdate)
+            }
+        }
+        assertThat(feil.sqlState).isEqualTo("23502")
+    }
+
+    @Test
+    fun `PEP-cachen avviser en kombinert verdi som ikke stemmer med de separate verdiene`() {
+        val txManager = get<TransactionalManager>()
+        val repository = get<PepCacheRepository>()
+        val id = UUID.randomUUID().toString()
+        txManager.transaction { tx ->
+            repository.lagre(PepCache(id, Områder.K9, false, false, true, LocalDateTime.now()), tx)
+        }
+
+        val feil = assertThrows<PSQLException> {
+            txManager.transaction { tx ->
+                tx.run(queryOf(
+                    "update oppgave_pep_cache set kode7_eller_egen_ansatt = false where omrade = 'K9' and ekstern_id = :id",
+                    mapOf("id" to id),
+                ).asUpdate)
+            }
+        }
+        assertThat(feil.sqlState).isEqualTo("23514")
     }
 
     @Test
