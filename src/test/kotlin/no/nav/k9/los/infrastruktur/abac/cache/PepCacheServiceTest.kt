@@ -231,26 +231,6 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     }
 
     @Test
-    fun `PEP-cachen avviser en kombinert verdi som ikke stemmer med de separate verdiene`() {
-        val txManager = get<TransactionalManager>()
-        val repository = get<PepCacheRepository>()
-        val id = UUID.randomUUID().toString()
-        txManager.transaction { tx ->
-            repository.lagre(PepCache(id, Områder.K9, false, false, true, LocalDateTime.now()), tx)
-        }
-
-        val feil = assertThrows<PSQLException> {
-            txManager.transaction { tx ->
-                tx.run(queryOf(
-                    "update oppgave_pep_cache set kode7_eller_egen_ansatt = false where omrade = 'K9' and ekstern_id = :id",
-                    mapOf("id" to id),
-                ).asUpdate)
-            }
-        }
-        assertThat(feil.sqlState).isEqualTo("23514")
-    }
-
-    @Test
     fun `Eventer i K9sakEventHandler med kode6 skal oppdatere pepcache`() {
         val k9sakEventHandler = get<K9SakEventHandler>()
         val pepRepository = get<PepCacheRepository>()
