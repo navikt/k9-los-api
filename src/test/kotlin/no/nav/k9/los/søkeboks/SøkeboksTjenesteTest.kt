@@ -5,6 +5,7 @@ import assertk.assertions.isEqualTo
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import no.nav.k9.los.infrastruktur.abac.IPepClient
+import no.nav.k9.los.infrastruktur.abac.tilganger.Tilganger
 import no.nav.k9.los.infrastruktur.idtoken.IIdToken
 import no.nav.k9.los.infrastruktur.idtoken.IdTokenLocal
 import no.nav.k9.los.infrastruktur.pdl.*
@@ -15,6 +16,7 @@ import no.nav.k9.los.oppgavedefinisjon.oppgavetype.Oppgavetype
 import no.nav.k9.los.oppgaveuthenting.Oppgave
 import no.nav.k9.los.oppgaveuthenting.Oppgavefelt
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.sammendrag.OppgaveSammendragDtoBuilder
 import no.nav.k9.los.søkeboks.aktivitetspenger.AktivitetspengerOppgavesøk
 import no.nav.k9.los.søkeboks.k9.K9Oppgavesøk
@@ -36,6 +38,7 @@ class SøkeboksTjenesteTest {
         val person = person()
         every { queryService.queryForOppgave(any()) } returns listOf(lukket, åpen, obsolete)
         coEvery { pdlService.person("aktor-1") } returns PersonPdlResponse(false, person)
+        coEvery { pepClient.tilganger(Områder.K9) } returns Tilganger(true, false, false, false, false)
         coEvery { pepClient.harTilgangTilOppgaveV3(any<Områder>(), any<IIdToken>(), any(), any()) } returns true
         coEvery { builder.bygg(listOf(åpen), mapOf("aktor-1" to person)) } returns emptyList()
         val oppgavesøkere = Oppgavesøkere(K9Oppgavesøk(), AktivitetspengerOppgavesøk())
@@ -47,7 +50,7 @@ class SøkeboksTjenesteTest {
         coVerify(exactly = 1) { pdlService.person("aktor-1") }
         coVerify(exactly = 1) { builder.bygg(listOf(åpen), mapOf("aktor-1" to person)) }
         verify(exactly = 1) {
-            queryService.queryForOppgave(match { it.område == Områder.K9 })
+            queryService.queryForOppgave(match { it.område == Områder.K9 && it.tilgang == QueryTilgang.UTEN_KODE6 })
         }
     }
 
@@ -58,6 +61,7 @@ class SøkeboksTjenesteTest {
         val pep = mockk<IPepClient>()
         val builder = mockk<OppgaveSammendragDtoBuilder>()
         every { query.queryForOppgave(any()) } returns listOf(oppgave("1", "SAK-1", Oppgavestatus.AAPEN))
+        coEvery { pep.tilganger(Områder.K9) } returns Tilganger(true, false, false, false, false)
         coEvery { pep.harTilgangTilOppgaveV3(any<Områder>(), any<IIdToken>(), any(), any()) } returns false
         val tjeneste = SøkeboksTjeneste(pdl, pep, builder, query, Oppgavesøkere(K9Oppgavesøk(), AktivitetspengerOppgavesøk()))
 

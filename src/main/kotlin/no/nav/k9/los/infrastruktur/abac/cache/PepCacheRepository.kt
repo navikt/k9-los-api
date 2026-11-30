@@ -99,6 +99,21 @@ class PepCacheRepository(
         }
     }
 
+    fun hentKode6Status(område: Områder, eksterneIder: Set<String>): Map<String, Boolean> {
+        if (eksterneIder.isEmpty()) return emptyMap()
+        return using(sessionOf(dataSource)) { session ->
+            eksterneIder.chunked(1000).flatMap { batch ->
+                val idParametre = InClauseHjelper.tilParameternavn(batch, "eksternId")
+                session.run(
+                    queryOf(
+                        "SELECT ekstern_id, kode6 FROM oppgave_pep_cache WHERE omrade = :omrade AND ekstern_id IN ($idParametre)",
+                        InClauseHjelper.parameternavnTilVerdierMap(batch, "eksternId") + ("omrade" to område.eksternId),
+                    ).map { it.string("ekstern_id") to it.boolean("kode6") }.asList
+                )
+            }.toMap()
+        }
+    }
+
     fun hent(område: Områder, eksternId: String, tx: TransactionalSession): PepCache? {
         return tx.run(
             queryOf("""

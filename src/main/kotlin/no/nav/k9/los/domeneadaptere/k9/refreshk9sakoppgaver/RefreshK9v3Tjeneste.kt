@@ -14,6 +14,7 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.Avgrensning
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.db.EksternOppgaveId
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -123,6 +124,7 @@ class RefreshK9v3Tjeneste(
                         val førsteOppgaverIKøen = oppgaveQueryService.queryForOppgave(
                             tx,
                             QueryRequest(
+                                QueryTilgang.SYSTEM,
                                 Områder.K9,
                                 kø.oppgaveQuery,
                                 fjernReserverte = true,
@@ -168,7 +170,7 @@ class RefreshK9v3Tjeneste(
                 )
             )
         )
-        return oppgaveQueryService.queryForOppgaveEksternId(QueryRequest(Områder.K9, query)).toSet()
+        return oppgaveQueryService.queryForOppgaveEksternId(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query)).toSet()
     }
 
     companion object {

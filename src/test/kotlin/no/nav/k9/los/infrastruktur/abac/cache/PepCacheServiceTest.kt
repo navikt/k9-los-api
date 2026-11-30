@@ -35,6 +35,7 @@ import no.nav.k9.los.oppgaveuthenting.Oppgave
 import no.nav.k9.los.oppgaveuthenting.OppgaveRepository
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -392,6 +393,7 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     ): List<Any> {
         val resultat = oppgaveQueryService.query(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9,
                 OppgaveQuery(
                     select = listOf(EnkelSelectFelt(område = Områder.K9, kode = "ekstern_id")),

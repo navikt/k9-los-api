@@ -20,6 +20,7 @@ import no.nav.k9.los.oppgavemottak.OppgaveV3Repository
 import no.nav.k9.los.oppgavemottak.OppgaveFeltverdi
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.ung.kodeverk.behandling.BehandlingType
 import org.junit.jupiter.api.Test
 import org.koin.test.get
@@ -51,7 +52,7 @@ class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationT
             for (linje in listOf(statuskort.topplinje, statuskort.bunnlinje) + statuskort.linjer) {
                 assertEquals(
                     linje.verdi,
-                    get<OppgaveQueryService>().queryForAntall(QueryRequest(Områder.AKTIVITETSPENGER, linje.kildespørring)),
+                    get<OppgaveQueryService>().queryForAntall(QueryRequest(QueryTilgang.UTEN_KODE6, Områder.AKTIVITETSPENGER, linje.kildespørring)),
                 )
             }
         }
@@ -88,7 +89,7 @@ class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationT
         for (statuskort in kort) {
             for (linje in listOf(statuskort.topplinje, statuskort.bunnlinje) + statuskort.linjer) {
                 assertEquals(linje.verdi, get<OppgaveQueryService>().queryForAntall(
-                    QueryRequest(Områder.AKTIVITETSPENGER, linje.kildespørring),
+                    QueryRequest(QueryTilgang.UTEN_KODE6, Områder.AKTIVITETSPENGER, linje.kildespørring),
                 ))
             }
         }

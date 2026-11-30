@@ -2,13 +2,16 @@ package no.nav.k9.los.uttrekk
 
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.mapping.Personbeskyttelsefilter
+import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import org.slf4j.LoggerFactory
 import kotlin.time.measureTime
 
 class UttrekkJobb(
     val oppgaveQueryService: OppgaveQueryService,
     val uttrekkTjeneste: UttrekkTjeneste,
+    private val saksbehandlerRepository: SaksbehandlerRepository,
 ) {
     private var antallKjøringerUtenTreff = 0
     private val log = LoggerFactory.getLogger(UttrekkJobb::class.java)
@@ -16,8 +19,13 @@ class UttrekkJobb(
     fun kjørUttrekk(uttrekkId: Long) {
         try {
             val uttrekk = uttrekkTjeneste.startUttrekk(uttrekkId)
+            val saksbehandler = checkNotNull(saksbehandlerRepository.finnSaksbehandlerMedId(uttrekk.lagetAv)) {
+                "Fant ikke saksbehandleren som bestilte uttrekket"
+            }
+            check(uttrekk.område in saksbehandler.områder) { "Saksbehandleren har ikke tilgang til området for uttrekket" }
             val resultat = oppgaveQueryService.query(
                 QueryRequest(
+                    tilgang = QueryTilgang.forSaksbehandler(saksbehandler.skjermet),
                     område = uttrekk.område,
                     oppgaveQuery = Personbeskyttelsefilter.migrer(uttrekk.query),
                     avgrensning = uttrekk.avgrensning

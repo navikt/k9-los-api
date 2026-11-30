@@ -8,6 +8,7 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.Oppgave
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.sammendrag.OppgaveSammendragDtoBuilder
 
 class SøkeboksTjeneste(
@@ -49,6 +50,7 @@ class SøkeboksTjeneste(
 
         val query = adapter.lagQuery(klassifisertSøkeord) ?: return emptyList()
         return queryService.queryForOppgave(QueryRequest(
+            tilgang = QueryTilgang.forSaksbehandler(pepClient.tilganger(område).kode6),
             oppgaveQuery = query,
             område = område,
         ))

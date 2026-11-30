@@ -4,11 +4,23 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 
 data class QueryRequest(
+    val tilgang: QueryTilgang,
     val område: Områder,
     val oppgaveQuery: OppgaveQuery,
     val fjernReserverte: Boolean = false,
     val avgrensning: Avgrensning? = null,
 )
+
+enum class QueryTilgang {
+    KUN_KODE6,
+    UTEN_KODE6,
+    // For jobber som ikke kjøres på vegne av en saksbehandler.
+    SYSTEM;
+
+    companion object {
+        fun forSaksbehandler(kode6: Boolean): QueryTilgang = if (kode6) KUN_KODE6 else UTEN_KODE6
+    }
+}
 
 data class Avgrensning (
     val limit: Long = -1,

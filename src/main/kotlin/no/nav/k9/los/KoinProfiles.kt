@@ -708,6 +708,7 @@ fun common(app: Application, config: Configuration) = module {
         UttrekkJobb(
             oppgaveQueryService = get(),
             uttrekkTjeneste = get(),
+            saksbehandlerRepository = get(),
         )
     }
 
@@ -748,6 +749,8 @@ fun localDevConfig() = module {
     single<AvstemmingsTjeneste> {
         AvstemmingsTjeneste(
             oppgaveQueryService = get(),
+            pepCacheRepository = get(),
+            pepClient = get(),
             k9SakAvstemmingsklient = LocalSakAvstemmingsklient(),
             k9KlageAvstemmingsklient = LocalSakAvstemmingsklient(),
             k9PunsjAvstemmingsklient = LocalPunsjAvstemmingsklient()
@@ -887,6 +890,8 @@ fun preprodConfig(config: Configuration) = module {
     single<AvstemmingsTjeneste> {
         AvstemmingsTjeneste(
             oppgaveQueryService = get(),
+            pepCacheRepository = get(),
+            pepClient = get(),
             k9SakAvstemmingsklient = RestSakAvstemmingsklient(
                 url = config.k9Url(),
                 navn = "k9sak",
@@ -956,6 +961,8 @@ fun prodConfig(config: Configuration) = module {
     single<AvstemmingsTjeneste> {
         AvstemmingsTjeneste(
             oppgaveQueryService = get(),
+            pepCacheRepository = get(),
+            pepClient = get(),
             k9SakAvstemmingsklient = RestSakAvstemmingsklient(
                 url = config.k9Url(),
                 navn = "k9sak",

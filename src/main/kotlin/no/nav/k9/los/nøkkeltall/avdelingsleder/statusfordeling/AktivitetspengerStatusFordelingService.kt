@@ -10,6 +10,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Aggregeringsfunksjon
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.AggregertSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
@@ -41,6 +42,7 @@ class AktivitetspengerStatusFordelingService(
     }
 
     private fun hentFraDatabase(kode6: Boolean): StatusFordelingResponse {
+        val tilgang = QueryTilgang.forSaksbehandler(kode6)
         val personbeskyttelse = FeltverdiOppgavefilter(
             null, "personbeskyttelse", EksternFeltverdiOperator.EQUALS,
             listOf(if (kode6) PersonBeskyttelseType.KODE6.kode else PersonBeskyttelseType.UTEN_KODE6.kode),
@@ -53,15 +55,15 @@ class AktivitetspengerStatusFordelingService(
             EksternFeltverdiOperator.IN, typer.map { it.kode },
         )
         val tall = listOf(
-            byggStatuskort(KodeOgNavn("BEHANDLINGER", "Behandlinger"), personbeskyttelse),
-            byggStatuskort(KodeOgNavn("NAVKONTOR", "Nav-kontor"), personbeskyttelse, oppgavetype(del1)),
-            byggStatuskort(KodeOgNavn("NAVFORVALTNING", "Nav-forvaltning"), personbeskyttelse, oppgavetype(del2)),
+            byggStatuskort(KodeOgNavn("BEHANDLINGER", "Behandlinger"), tilgang, personbeskyttelse),
+            byggStatuskort(KodeOgNavn("NAVKONTOR", "Nav-kontor"), tilgang, personbeskyttelse, oppgavetype(del1)),
+            byggStatuskort(KodeOgNavn("NAVFORVALTNING", "Nav-forvaltning"), tilgang, personbeskyttelse, oppgavetype(del2)),
             byggStatuskort(
-                KodeOgNavn("KLAGE", "Klager"), personbeskyttelse,
+                KodeOgNavn("KLAGE", "Klager"), tilgang, personbeskyttelse,
                 behandlingstyper(BehandlingType.KLAGE, BehandlingType.ANKE),
             ),
             byggStatuskort(
-                KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"), personbeskyttelse,
+                KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"), tilgang, personbeskyttelse,
                 behandlingstyper(BehandlingType.TILBAKEKREVING, BehandlingType.REVURDERING_TILBAKEKREVING),
             ),
         ).filter { it.bunnlinje.verdi > 0 }
@@ -72,6 +74,7 @@ class AktivitetspengerStatusFordelingService(
 
     private fun byggStatuskort(
         tittel: KodeOgNavn,
+        tilgang: QueryTilgang,
         personbeskyttelse: FeltverdiOppgavefilter,
         vararg gruppefiltre: FeltverdiOppgavefilter,
     ): StatuskortDto {
@@ -82,9 +85,10 @@ class AktivitetspengerStatusFordelingService(
         )
         val resultat = queryService.query(
             QueryRequest(
+                tilgang,
                 Områder.AKTIVITETSPENGER,
                 OppgaveQuery(
-                    filtere = grunnfiltre + aktiveStatuser,
+                    filtere = gruppefiltre.toList() + aktiveStatuser,
                     select = listOf(
                         EnkelSelectFelt(null, "oppgavestatus"),
                         AggregertSelectFelt(Aggregeringsfunksjon.ANTALL),

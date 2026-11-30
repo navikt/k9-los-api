@@ -5,6 +5,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.*
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
 
@@ -29,20 +30,17 @@ class K9StatusService(
     )
 
     fun hentStatus(harTilgangTilKode6: Boolean): List<StatusDto> {
-        val filtere = buildList {
-            add(FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.IN, listOf(Oppgavestatus.AAPEN.kode, Oppgavestatus.VENTER.kode)))
-            if (!harTilgangTilKode6) {
-                add(FeltverdiOppgavefilter(null, "personbeskyttelse", EksternFeltverdiOperator.EQUALS, listOf("UTEN_KODE6")))
-            }
-        }
         val oppgaveQuery = OppgaveQuery(
-            filtere = filtere,
+            filtere = listOf(
+                FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.IN, listOf(Oppgavestatus.AAPEN.kode, Oppgavestatus.VENTER.kode)),
+            ),
             select = listOf(
                 EnkelSelectFelt(Områder.K9, "behandlingTypekode"),
                 AggregertSelectFelt(Aggregeringsfunksjon.ANTALL),
             ),
         )
-        val resultat = queryService.query(QueryRequest(Områder.K9, oppgaveQuery))
+        val tilgang = QueryTilgang.forSaksbehandler(harTilgangTilKode6)
+        val resultat = queryService.query(QueryRequest(tilgang, Områder.K9, oppgaveQuery))
 
         val alleGrupper = resultat.mapNotNull { rad ->
             val behandlingTypeKode = rad.feltverdier.firstOrNull()?.verdi?.toString() ?: return@mapNotNull null
