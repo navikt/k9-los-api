@@ -76,6 +76,7 @@ class SisteOppgaverTjeneste(
                             "k9klage" -> "Klage"
                             AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1.kode, AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode -> ""
                             AvpOppgavetypenavn.AKTIVITETSPENGERKLAGE.kode -> AvpOppgavetypenavn.AKTIVITETSPENGERKLAGE.navn
+                            AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE.kode -> AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE.navn
                             UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.kode -> UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.navn
                             UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode -> UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.navn
                             else -> oppgave.oppgavetype.eksternId
