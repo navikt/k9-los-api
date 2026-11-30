@@ -60,8 +60,8 @@ class PepCacheRepository(
     fun lagre(cache: PepCache, tx: TransactionalSession) {
         tx.run(
             queryOf("""
-                INSERT INTO OPPGAVE_PEP_CACHE (omrade, ekstern_id, kode6, kode7, egen_ansatt, kode7_eller_egen_ansatt, oppdatert)
-                VALUES(:omrade, :ekstern_id, :kode6, :kode7, :egen_ansatt, :kode7_eller_egen_ansatt, :oppdatert)
+                INSERT INTO OPPGAVE_PEP_CACHE (omrade, ekstern_id, kode6, kode7, egen_ansatt, oppdatert)
+                VALUES(:omrade, :ekstern_id, :kode6, :kode7, :egen_ansatt, :oppdatert)
                 ON CONFLICT ON CONSTRAINT pep_omrade_eksternid
                 DO UPDATE SET 
                     omrade = :omrade, 
@@ -69,7 +69,6 @@ class PepCacheRepository(
                     kode6 = :kode6, 
                     kode7 = :kode7,
                     egen_ansatt = :egen_ansatt,
-                    kode7_eller_egen_ansatt = :kode7_eller_egen_ansatt, 
                     oppdatert = :oppdatert
             """, mapOf(
                 "omrade" to cache.område.eksternId,
@@ -77,7 +76,6 @@ class PepCacheRepository(
                 "kode6" to cache.kode6,
                 "kode7" to cache.kode7,
                 "egen_ansatt" to cache.egenAnsatt,
-                "kode7_eller_egen_ansatt" to cache.kode7EllerEgenAnsatt,
                 "oppdatert" to cache.oppdatert
             )).asUpdate
         )
@@ -134,8 +132,6 @@ data class PepCache(
     val egenAnsatt: Boolean,
     val oppdatert: LocalDateTime
 ) {
-    val kode7EllerEgenAnsatt: Boolean get() = kode7 || egenAnsatt
-
     fun oppdater(kode6: Boolean, kode7: Boolean, egenAnsatt: Boolean): PepCache {
         return copy(
             kode6 = kode6,

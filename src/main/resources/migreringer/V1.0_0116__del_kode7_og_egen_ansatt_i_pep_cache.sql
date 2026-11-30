@@ -9,3 +9,6 @@ set kode7 = kode7_eller_egen_ansatt,
 alter table oppgave_pep_cache
     alter column kode7 set not null,
     alter column egen_ansatt set not null;
+
+alter table oppgave_pep_cache
+    drop column kode7_eller_egen_ansatt;

@@ -5,7 +5,6 @@ import assertk.assertions.*
 import com.fasterxml.jackson.databind.PropertyNamingStrategies
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.mockk.*
-import kotliquery.queryOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -13,13 +12,16 @@ import no.nav.helse.dusseldorf.ktor.jackson.dusseldorfConfigured
 import no.nav.k9.los.AbstractPostgresTest
 import no.nav.k9.los.FeltType
 import no.nav.k9.los.buildAndTestConfig
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup
-import no.nav.k9.los.domeneadaptere.eventmottak.EventHendelse
 import no.nav.k9.los.domeneadaptere.eventlager.EventNøkkel
+import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
+import no.nav.k9.los.domeneadaptere.eventmottak.EventHendelse
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.punsj.K9PunsjEventDto
+import no.nav.k9.los.domeneadaptere.eventmottak.k9.punsj.K9PunsjEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.sak.K9SakEventDto
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.sak.K9SakEventHandler
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventTilOppgaveAdapter
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup
+import no.nav.k9.los.infrastruktur.abac.Action
 import no.nav.k9.los.infrastruktur.abac.IPepClient
 import no.nav.k9.los.infrastruktur.db.Appversjonsvakt
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
@@ -27,9 +29,6 @@ import no.nav.k9.los.infrastruktur.jobbplanlegger.Jobbplanlegger
 import no.nav.k9.los.infrastruktur.jobbplanlegger.PlanlagtJobb
 import no.nav.k9.los.infrastruktur.jobbplanlegger.Tidsvindu
 import no.nav.k9.los.kodeverk.BehandlingStatus
-import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
-import no.nav.k9.los.domeneadaptere.eventmottak.k9.punsj.K9PunsjEventHandler
-import no.nav.k9.los.infrastruktur.abac.Action
 import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.Oppgave
@@ -49,12 +48,10 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.test.KoinTest
 import org.koin.test.get
-import org.postgresql.util.PSQLException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -130,7 +127,8 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
 
         val pepCache = pepRepository.hent(Områder.K9, eksternId)!!
         assertThat(pepCache.kode6).isFalse()
-        assertThat(pepCache.kode7EllerEgenAnsatt).isFalse()
+        assertThat(pepCache.kode7).isFalse()
+        assertThat(pepCache.egenAnsatt).isFalse()
         assertThat(pepCache.oppdatert).isGreaterThan(LocalDateTime.now().minusMinutes(1))
     }
 
@@ -149,7 +147,8 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
 
         val pepCache = pepRepository.hent(Områder.K9, eksternId)!!
         assertThat(pepCache.kode6).isFalse()
-        assertThat(pepCache.kode7EllerEgenAnsatt).isFalse()
+        assertThat(pepCache.kode7).isFalse()
+        assertThat(pepCache.egenAnsatt).isFalse()
         assertThat(pepCache.oppdatert).isGreaterThan(LocalDateTime.now().minusMinutes(1))
     }
 
@@ -168,7 +167,8 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
 
         val pepCache = pepRepository.hent(Områder.K9, eksternId)!!
         assertThat(pepCache.kode6).isTrue()
-        assertThat(pepCache.kode7EllerEgenAnsatt).isFalse()
+        assertThat(pepCache.kode7).isFalse()
+        assertThat(pepCache.egenAnsatt).isFalse()
         assertThat(pepCache.oppdatert).isGreaterThan(LocalDateTime.now().minusMinutes(1))
     }
 
@@ -187,47 +187,9 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
 
         val pepCache = pepRepository.hent(Områder.K9, eksternId)!!
         assertThat(pepCache.kode6).isFalse()
-        assertThat(pepCache.kode7EllerEgenAnsatt).isTrue()
         assertThat(pepCache.kode7).isTrue()
         assertThat(pepCache.egenAnsatt).isFalse()
         assertThat(pepCache.oppdatert).isGreaterThan(LocalDateTime.now().minusMinutes(1))
-    }
-
-    @Test
-    fun `PEP-oppslag erstatter arvet kombinasjonsverdi med egen ansatt alene`() = runTest {
-        val id = UUID.randomUUID().toString()
-        val saksnummer = "TEST-SKJERMET"
-        val repository = get<PepCacheRepository>()
-        val txManager = get<TransactionalManager>()
-        val service = get<PepCacheService>()
-        val input = PepCacheInput(id, saksnummer, emptyList(), Områder.K9)
-        txManager.transaction { tx ->
-            repository.lagre(PepCache(id, Områder.K9, false, true, true, LocalDateTime.now()), tx)
-        }
-        coEvery { pepClient.diskresjonskoderForSak(saksnummer, Områder.K9) } returns setOf(Diskresjonskode.SKJERMET)
-
-        txManager.transactionSuspend { tx -> service.oppdater(tx, input) }
-
-        val oppdatert = repository.hent(Områder.K9, id)!!
-        assertThat(oppdatert.kode7).isFalse()
-        assertThat(oppdatert.egenAnsatt).isTrue()
-        assertThat(oppdatert.kode7EllerEgenAnsatt).isTrue()
-    }
-
-    @Test
-    fun `PEP-cachen avviser skriving med bare den kombinerte verdien`() {
-        val txManager = get<TransactionalManager>()
-        val feil = assertThrows<PSQLException> {
-            txManager.transaction { tx ->
-                tx.run(queryOf(
-                    """
-                    insert into oppgave_pep_cache (omrade, ekstern_id, kode6, kode7_eller_egen_ansatt, oppdatert)
-                    values ('K9', 'gammel-pod', false, true, localtimestamp)
-                    """.trimIndent()
-                ).asUpdate)
-            }
-        }
-        assertThat(feil.sqlState).isEqualTo("23502")
     }
 
     @Test
@@ -244,7 +206,8 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
 
         val pepCache = pepRepository.hent(Områder.K9, eksternId)!!
         assertThat(pepCache.kode6).isTrue()
-        assertThat(pepCache.kode7EllerEgenAnsatt).isFalse()
+        assertThat(pepCache.kode7).isFalse()
+        assertThat(pepCache.egenAnsatt).isFalse()
         assertThat(pepCache.oppdatert).isGreaterThan(LocalDateTime.now().minusMinutes(1))
     }
 
@@ -271,16 +234,20 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
 
         loggAlleOppgaverMedFelterOgCache()
 
+        coEvery { pepClient.diskresjonskoderForSak(saksnummer, Områder.K9) } returns setOf(Diskresjonskode.SKJERMET)
         val tidspunktForsøktOppdatert = LocalDateTime.now()
         pepCacheService.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet = Duration.ofNanos(1))
 
         val slot = slot<PepCache>()
         verify(exactly = 1) { pepRepository.lagre(capture(slot), any()) }
         assertThat(slot.captured.oppdatert).isGreaterThanOrEqualTo(tidspunktForsøktOppdatert)
+        val oppdatert = pepRepository.hent(Områder.K9, eksternId)!!
+        assertThat(oppdatert.kode7).isFalse()
+        assertThat(oppdatert.egenAnsatt).isTrue()
     }
 
     @Test
-    suspend fun `PEP-cachejobben hopper over oppdatering etter at en annen versjon har tatt over`() {
+    fun `PEP-cachejobben hopper over oppdatering etter at en annen versjon har tatt over`() = runTest {
         val saksnummer = "TEST-OVERTAKELSE"
         val eksternId = UUID.randomUUID().toString()
         val jobb = get<PepCacheService>()
@@ -413,7 +380,7 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
                     ).felter.joinToString(", ") { it.eksternId + "-" + it.verdi })
                 logger.info(
                     "Pep: " + pepCache.hent(Områder.K9, eksternId, tx)
-                        ?.run { "kode6-$kode6, kode7EllerEgenAnsatt-$kode7EllerEgenAnsatt, oppdater-$oppdatert" })
+                        ?.run { "kode6-$kode6, kode7-$kode7, egenAnsatt-$egenAnsatt, oppdater-$oppdatert" })
             }
         }
     }

@@ -598,7 +598,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
     @Test // Query er ikke ment som tilgangskontroll, men en kjapp måte å utføre filtrering før tilgangssjekk gjøres på resultatet
     fun `Resultat skal inneholde alle sikkerhetsklassifiseringer når ikke beskyttelse eller egen ansatt er spesifisert i filtre`() {
-        val eksternId = lagOppgaveMedPepCache(kode6 = true, kode7EllerEgenAnsatt = true)
+        val eksternId = lagOppgaveMedPepCache(kode6 = true, kode7 = true, egenAnsatt = true)
 
         val query = OppgaveQuery(
             listOf(
@@ -668,15 +668,16 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
     }
 
     @Test
-    fun `Resultat skal ikke inneholde kode6- eller kode7oppgaver når filtre er satt til ordinære oppgaver`() {
+    fun `Ordinære oppgaver utelater kode 6, kode 7 og egen ansatt`() {
         val eksternId6 = lagOppgaveMedPepCache(kode6 = true)
-        val eksternId7 = lagOppgaveMedPepCache(kode7EllerEgenAnsatt = true)
+        val eksternId7 = lagOppgaveMedPepCache(kode7 = true)
+        val eksternIdEgenAnsatt = lagOppgaveMedPepCache(egenAnsatt = true)
 
         loggAlleOppgaverMedFelterOgCache()
 
         val query = OppgaveQuery(
             listOf(
-                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, eksternId6, eksternId7),
+                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.IN, eksternId6, eksternId7, eksternIdEgenAnsatt),
                 byggFilter(
                     FeltType.PERSONBESKYTTELSE,
                     EksternFeltverdiOperator.EQUALS,
@@ -686,6 +687,26 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).isEmpty()
+    }
+
+    @Test
+    fun `Kode 7 og egen ansatt kan filtreres hver for seg`() {
+        val kode7 = lagOppgaveMedPepCache(kode7 = true)
+        val egenAnsatt = lagOppgaveMedPepCache(egenAnsatt = true)
+        val ordinær = lagOppgaveMedPepCache()
+        val utenCache = lagOppgave()
+        val filter = byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.IN, kode7, egenAnsatt, ordinær, utenCache)
+
+        fun treff(operator: EksternFeltverdiOperator, vararg beskyttelse: PersonBeskyttelseType): List<String> {
+            val personbeskyttelse = byggFilter(FeltType.PERSONBESKYTTELSE, operator, *beskyttelse.map { it.kode }.toTypedArray())
+            return queryForOppgave(QueryRequest(Områder.K9, OppgaveQuery(listOf(filter, personbeskyttelse))))
+                .map { it.eksternId }
+        }
+
+        assertThat(treff(EksternFeltverdiOperator.IN, PersonBeskyttelseType.KODE7)).containsExactly(kode7)
+        assertThat(treff(EksternFeltverdiOperator.IN, PersonBeskyttelseType.EGEN_ANSATT)).containsExactly(egenAnsatt)
+        assertThat(treff(EksternFeltverdiOperator.NOT_IN, PersonBeskyttelseType.KODE7, PersonBeskyttelseType.EGEN_ANSATT))
+            .containsExactlyInAnyOrder(ordinær, utenCache)
     }
 
     @Test
@@ -913,7 +934,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
     @Test
     fun `Resultat skal ikke inneholde kode7 eller ordinære oppgaver når filtre er satt til kode6 oppgaver`() {
-        val eksternId7 = lagOppgaveMedPepCache(kode7EllerEgenAnsatt = true)
+        val eksternId7 = lagOppgaveMedPepCache(kode7 = true)
         val eksternIdOrdinær = lagOppgaveMedPepCache()
 
         loggAlleOppgaverMedFelterOgCache()
@@ -1291,10 +1312,11 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
     private fun lagOppgaveMedPepCache(
         kode6: Boolean = false,
-        kode7EllerEgenAnsatt: Boolean = false,
+        kode7: Boolean = false,
+        egenAnsatt: Boolean = false,
     ): String {
         val eksternId = UUID.randomUUID().toString()
-        lagPepCacheFor(eksternId, kode6, kode7EllerEgenAnsatt)
+        lagPepCacheFor(eksternId, kode6, kode7, egenAnsatt)
 
         OppgaveTestDataBuilder()
             .medOppgaveFeltVerdi(FeltType.BEHANDLINGUUID, eksternId)
@@ -1314,7 +1336,8 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
     private fun lagPepCacheFor(
         eksternId: String,
         kode6: Boolean = false,
-        kode7EllerEgenAnsatt: Boolean = false,
+        kode7: Boolean = false,
+        egenAnsatt: Boolean = false,
     ) {
         val pepCache = get<PepCacheRepository>()
         val transactionalManager = get<TransactionalManager>()
@@ -1324,8 +1347,8 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
                     eksternId = eksternId,
                     område = Områder.K9,
                     kode6 = kode6,
-                    kode7 = kode7EllerEgenAnsatt,
-                    egenAnsatt = kode7EllerEgenAnsatt,
+                    kode7 = kode7,
+                    egenAnsatt = egenAnsatt,
                     oppdatert = LocalDateTime.now()
                 ), tx
             )
@@ -1416,7 +1439,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
                     ).felter.joinToString(", ") { it.eksternId + "-" + it.verdi })
                 logger.info(
                     "Pep: " + pepCache.hent(Områder.K9, eksternId, tx)
-                        ?.run { "kode6-$kode6, kode7EllerEgenAnsatt-$kode7EllerEgenAnsatt, oppdater-$oppdatert" })
+                        ?.run { "kode6-$kode6, kode7-$kode7, egenAnsatt-$egenAnsatt, oppdater-$oppdatert" })
             }
         }
     }

@@ -227,10 +227,10 @@ class PartisjonertOppgaveQuerySqlBuilder(
                     when (verdi) {
                         PersonBeskyttelseType.KODE6.kode -> "opc.kode6 IS NOT FALSE"
                         PersonBeskyttelseType.UTEN_KODE6.kode -> "opc.kode6 IS NOT TRUE"
-                        PersonBeskyttelseType.KODE7.kode -> "opc.kode7"
-                        PersonBeskyttelseType.EGEN_ANSATT.kode -> "opc.egen_ansatt"
-                        PersonBeskyttelseType.KODE7_ELLER_EGEN_ANSATT.kode -> "(opc.kode6 IS NOT TRUE AND opc.kode7_eller_egen_ansatt IS NOT FALSE)"
-                        PersonBeskyttelseType.UGRADERT.kode -> "(opc.kode6 IS NOT TRUE AND opc.kode7_eller_egen_ansatt IS NOT TRUE)"
+                        PersonBeskyttelseType.KODE7.kode -> "opc.kode7 IS TRUE"
+                        PersonBeskyttelseType.EGEN_ANSATT.kode -> "opc.egen_ansatt IS TRUE"
+                        PersonBeskyttelseType.KODE7_ELLER_EGEN_ANSATT.kode -> "(opc.kode6 IS NOT TRUE AND (opc.kode7 OR opc.egen_ansatt) IS NOT FALSE)"
+                        PersonBeskyttelseType.UGRADERT.kode -> "(opc.kode6 IS NOT TRUE AND (opc.kode7 OR opc.egen_ansatt) IS NOT TRUE)"
                         else -> throw IllegalArgumentException("Ukjent verdi for personbeskyttelse: $verdi")
                     }
                 }
