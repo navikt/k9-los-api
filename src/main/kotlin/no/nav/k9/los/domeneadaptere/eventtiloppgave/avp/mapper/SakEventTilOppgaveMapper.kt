@@ -270,11 +270,15 @@ object SakEventTilOppgaveMapper {
         }
         when (del) {
             "del1" -> verdier[Vedtak.TOTRINNSKONTROLL] = event.aksjonspunktTilstander.any { aksjonspunktTilstandDto ->
-                aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.NAV_KONTOR_BESLUTTER_VILKÅR_KODE) && aksjonspunktTilstandDto.status != AksjonspunktStatus.AVBRUTT
+                (aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.NAV_KONTOR_BESLUTTER_VILKÅR_KODE) ||
+                        aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.NAV_KONTOR_FORESLÅR_VILKÅR_KODE)) &&
+                        aksjonspunktTilstandDto.status != AksjonspunktStatus.AVBRUTT
             }
 
             "del2" -> verdier[Vedtak.TOTRINNSKONTROLL] = event.aksjonspunktTilstander.any { aksjonspunktTilstandDto ->
-                aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.FATTER_VEDTAK_KODE) && aksjonspunktTilstandDto.status != AksjonspunktStatus.AVBRUTT
+                (aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.FATTER_VEDTAK_KODE) ||
+                        aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.FORESLÅ_VEDTAK_KODE)) &&
+                        aksjonspunktTilstandDto.status != AksjonspunktStatus.AVBRUTT
             }
         }
     }
