@@ -79,6 +79,7 @@ class SisteOppgaverTjeneste(
                             AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE.kode -> AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE.navn
                             UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.kode -> UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.navn
                             UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode -> UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.navn
+                            UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode -> UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.navn
                             else -> oppgave.oppgavetype.eksternId
                         }.let { if (it.isNotEmpty()) " ($it)" else "" }
                         SisteOppgaverDto(

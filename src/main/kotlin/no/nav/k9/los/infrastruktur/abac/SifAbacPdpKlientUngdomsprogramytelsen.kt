@@ -9,6 +9,7 @@ import no.nav.helse.dusseldorf.ktor.core.Retry
 import no.nav.helse.dusseldorf.oauth2.client.AccessTokenClient
 import no.nav.helse.dusseldorf.oauth2.client.CachedAccessTokenClient
 import no.nav.k9.los.Configuration
+import no.nav.k9.los.infrastruktur.abac.tilganger.InnloggetAnsattUngV2Dto
 import no.nav.k9.los.infrastruktur.abac.tilganger.Tilganger
 import no.nav.k9.los.infrastruktur.idtoken.IIdToken
 import no.nav.k9.los.infrastruktur.rest.NavHeaders
@@ -32,7 +33,9 @@ class SifAbacPdpKlientUngdomsprogramytelsen(
     private val cachedAccessTokenClient = CachedAccessTokenClient(accessTokenClient)
 
     override suspend fun hentTilganger(idToken: IIdToken): Tilganger =
-        throw IkkeImplementertException("Ikke implementert for ungdomsprogramytelsen")
+        LosObjectMapper.instance.readValue<InnloggetAnsattUngV2Dto>(
+            kall("hent-tilganger", "/api/ung/nav-ansatt/v2", idToken = idToken)
+        ).tilUngdomsprogramytelseTilganger()
 
     override suspend fun diskresjonskoderSak(saksnummerDto: SaksnummerDto): Set<Diskresjonskode> =
         LosObjectMapper.instance.readValue<List<Diskresjonskode>>(
