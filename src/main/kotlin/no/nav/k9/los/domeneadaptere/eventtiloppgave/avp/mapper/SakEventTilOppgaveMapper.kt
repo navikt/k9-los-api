@@ -24,6 +24,7 @@ import no.nav.ung.kodeverk.behandling.BehandlingStegType
 import no.nav.ung.kodeverk.behandling.BehandlingType
 import no.nav.ung.kodeverk.behandling.FagsakYtelseType
 import no.nav.ung.kodeverk.behandling.aksjonspunkt.AksjonspunktDefinisjon
+import no.nav.ung.kodeverk.behandling.aksjonspunkt.AksjonspunktKodeDefinisjon
 import no.nav.ung.kodeverk.behandling.aksjonspunkt.AksjonspunktStatus
 import no.nav.ung.kodeverk.behandling.aksjonspunkt.AksjonspunktType
 import no.nav.ung.kodeverk.behandling.aksjonspunkt.Venteårsak
@@ -261,8 +262,20 @@ object SakEventTilOppgaveMapper {
     }
 
     private fun utledTotrinnskontroll(event: UngSakEventDto, verdier: Feltverdier) {
-        verdier[Vedtak.TOTRINNSKONTROLL] = event.aksjonspunktTilstander.any { aksjonspunktTilstandDto ->
-            aksjonspunktTilstandDto.aksjonspunktKode.equals("5015") && aksjonspunktTilstandDto.status != AksjonspunktStatus.AVBRUTT
+        val del = when (utledOppgavetype(event)) {
+            AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1 -> "del1"
+            AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2 -> "del2"
+            AvpOppgavetypenavn.AKTIVITETSPENGERKLAGE,
+            AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE -> throw IllegalStateException("Ugyldig oppgavetype for UNGSAK")
+        }
+        when (del) {
+            "del1" -> verdier[Vedtak.TOTRINNSKONTROLL] = event.aksjonspunktTilstander.any { aksjonspunktTilstandDto ->
+                aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.NAV_KONTOR_BESLUTTER_VILKÅR_KODE) && aksjonspunktTilstandDto.status != AksjonspunktStatus.AVBRUTT
+            }
+
+            "del2" -> verdier[Vedtak.TOTRINNSKONTROLL] = event.aksjonspunktTilstander.any { aksjonspunktTilstandDto ->
+                aksjonspunktTilstandDto.aksjonspunktKode.equals(AksjonspunktKodeDefinisjon.FATTER_VEDTAK_KODE) && aksjonspunktTilstandDto.status != AksjonspunktStatus.AVBRUTT
+            }
         }
     }
 
