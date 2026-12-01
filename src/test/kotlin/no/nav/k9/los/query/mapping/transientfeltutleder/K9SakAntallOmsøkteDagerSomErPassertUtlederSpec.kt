@@ -13,6 +13,7 @@ import no.nav.k9.los.oppgavemottak.OppgaveFeltverdiDto
 import no.nav.k9.los.oppgavemottak.OppgaveV3Tjeneste
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -139,7 +140,7 @@ class K9SakAntallOmsøkteDagerSomErPassertUtlederSpec : KoinTest, FreeSpec() {
                     ),
                 )
 
-                val resultat = oppgaveQueryService.query(QueryRequest(Områder.K9, query), now)
+                val resultat = oppgaveQueryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query), now)
                 resultat.size shouldBe 1
                 (resultat[0].feltverdier.first { it.kode == "antallOmsøkteDagerSomErPassert" }.verdi as String).toLong() shouldBe 10L
             }
@@ -167,7 +168,7 @@ class K9SakAntallOmsøkteDagerSomErPassertUtlederSpec : KoinTest, FreeSpec() {
                     ),
                 )
 
-                val resultat = oppgaveQueryService.query(QueryRequest(Områder.K9, query), now)
+                val resultat = oppgaveQueryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query), now)
                 resultat.size shouldBe 1
                 (resultat[0].feltverdier.first { it.kode == "antallOmsøkteDagerSomErPassert" }.verdi as String).toLong() shouldBe 5L
             }
@@ -190,7 +191,7 @@ class K9SakAntallOmsøkteDagerSomErPassertUtlederSpec : KoinTest, FreeSpec() {
                     ),
                 )
 
-                val resultat = oppgaveQueryService.query(QueryRequest(Områder.K9, query), now)
+                val resultat = oppgaveQueryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query), now)
                 resultat.size shouldBe 1
                 (resultat[0].feltverdier.first { it.kode == "antallOmsøkteDagerSomErPassert" }.verdi as String).toLong() shouldBe 0L
             }
@@ -218,7 +219,7 @@ class K9SakAntallOmsøkteDagerSomErPassertUtlederSpec : KoinTest, FreeSpec() {
                     ),
                 )
 
-                val resultat = oppgaveQueryService.query(QueryRequest(Områder.K9, query), now)
+                val resultat = oppgaveQueryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query), now)
                 resultat.size shouldBe 1
                 (resultat[0].feltverdier.first { it.kode == "antallOmsøkteDagerSomErPassert" }.verdi as String).toLong() shouldBe 15L
             }

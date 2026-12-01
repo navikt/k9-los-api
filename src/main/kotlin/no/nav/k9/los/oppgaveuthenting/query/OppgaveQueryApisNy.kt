@@ -35,6 +35,7 @@ fun Route.OppgaveQueryApisNy() {
                 call.respond(
                     oppgaveQueryService.queryForAntall(
                         QueryRequest(
+                            tilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6()),
                             område = coroutineContext.område(),
                             oppgaveQuery = oppgaveQuery,
                             fjernReserverte = false
@@ -63,6 +64,7 @@ fun Route.OppgaveQueryApisNy() {
                 call.respond(
                     oppgaveQueryService.validate(
                         QueryRequest(
+                            tilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6()),
                             område = coroutineContext.område(),
                             oppgaveQuery = call.receive()
                         )

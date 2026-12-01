@@ -14,6 +14,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Aggregeringsfunksjon
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -58,11 +59,13 @@ class StatusFordelingServiceTest {
         assertEquals(listOf(9L, 2L, 7L), kort.map { it.topplinje.verdi })
         assertEquals(listOf("venter"), kort[1].linjer.map { it.visningsnavn })
         assertEquals(listOf("uavklart"), kort[2].linjer.map { it.visningsnavn })
-        assertTrue(forespørsler.all { it.område == Områder.AKTIVITETSPENGER })
+        assertTrue(forespørsler.all { it.område == Områder.AKTIVITETSPENGER && it.tilgang == QueryTilgang.UTEN_KODE6 })
 
         kort.forEachIndexed { indeks, statuskort ->
             val forespørsel = forespørsler[indeks].oppgaveQuery
-            assertEquals(forespørsel.filtere, statuskort.bunnlinje.kildespørring.filtere)
+            assertEquals(forespørsel.filtere, statuskort.bunnlinje.kildespørring.filtere.filterNot {
+                it is FeltverdiOppgavefilter && it.kode == "personbeskyttelse"
+            })
             (listOf(statuskort.topplinje, statuskort.bunnlinje) + statuskort.linjer).forEach { linje ->
                 assertEquals(forespørsel.filterOrNull("oppgavetype"), linje.kildespørring.filterOrNull("oppgavetype"))
                 assertEquals(listOf(PersonBeskyttelseType.UTEN_KODE6.kode), linje.kildespørring.filter("personbeskyttelse").verdi)
@@ -97,7 +100,7 @@ class StatusFordelingServiceTest {
         val medKode6 = service.hentVerdi(Områder.AKTIVITETSPENGER, true)
         val k9Verdi = service.hentVerdi(Områder.K9, false)
 
-        assertTrue(forespørsler.any { it.område == Områder.AKTIVITETSPENGER && it.oppgaveQuery.filter("personbeskyttelse").verdi == listOf(PersonBeskyttelseType.KODE6.kode) })
+        assertTrue(forespørsler.any { it.område == Områder.AKTIVITETSPENGER && it.tilgang == QueryTilgang.KUN_KODE6 })
         assertTrue(forespørsler.any { it.område == Områder.K9 })
 
         clearMocks(queryService, answers = false)

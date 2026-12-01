@@ -8,6 +8,7 @@ import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Aggregeringsfunksjon
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.AggregertSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
@@ -79,7 +80,7 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
      * Kjører én GROUP BY-query på oppgavestatus og returnerer antall per status.
      * Erstatter 3-4 separate queryForAntall-kall per statuskort.
      */
-    private fun antallPerStatus(vararg filtere: Oppgavefilter): Map<String, Long> {
+    private fun antallPerStatus(tilgang: QueryTilgang, vararg filtere: Oppgavefilter): Map<String, Long> {
         val query = OppgaveQuery(
             filtere = listOf(åpenVenterUavklart) + filtere.toList(),
             select = listOf(
@@ -87,7 +88,7 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
                 AggregertSelectFelt(Aggregeringsfunksjon.ANTALL),
             ),
         )
-        val resultat = queryService.query(QueryRequest(Områder.K9,query))
+        val resultat = queryService.query(QueryRequest(tilgang, Områder.K9, query))
 
         return resultat.associate { rad ->
             val status = rad.feltverdier.first().verdi?.toString() ?: ""
@@ -102,10 +103,11 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
      */
     private fun byggStatuskort(
         gruppe: StatusGruppe,
+        tilgang: QueryTilgang,
         personbeskyttelse: Oppgavefilter,
         vararg gruppefiltre: Oppgavefilter
     ): StatuskortDto {
-        val statusAntall = antallPerStatus(personbeskyttelse, *gruppefiltre)
+        val statusAntall = antallPerStatus(tilgang, *gruppefiltre)
 
         val åpne = statusAntall[Oppgavestatus.AAPEN.kode] ?: 0L
         val ventende = statusAntall[Oppgavestatus.VENTER.kode] ?: 0L
@@ -135,8 +137,8 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
      * KLAGE har ekstra dimensjon: venter-Kabal vs venter-annet.
      * Kjører en ekstra GROUP BY på aktivÅrsak for venter-oppgavene.
      */
-    private fun byggKlageStatuskort(personbeskyttelse: Oppgavefilter): StatuskortDto {
-        val statusAntall = antallPerStatus(personbeskyttelse, klage)
+    private fun byggKlageStatuskort(tilgang: QueryTilgang, personbeskyttelse: Oppgavefilter): StatuskortDto {
+        val statusAntall = antallPerStatus(tilgang, klage)
 
         val åpne = statusAntall[Oppgavestatus.AAPEN.kode] ?: 0L
         val uavklarte = statusAntall[Oppgavestatus.UAVKLART.kode] ?: 0L
@@ -145,13 +147,13 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
         // Ekstra query for venteårsak-split innenfor venter-klage
         val venterKabalQuery = OppgaveQuery(
             filtere = listOf(
-                personbeskyttelse, klage,
+                klage,
                 FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.EQUALS, listOf(Oppgavestatus.VENTER.kode)),
                 FeltverdiOppgavefilter(Områder.K9, "aktivVenteårsak", EksternFeltverdiOperator.EQUALS, listOf(Venteårsak.OVERSENDT_KABAL.kode)),
             ),
             select = listOf(AggregertSelectFelt(Aggregeringsfunksjon.ANTALL)),
         )
-        val venterKabal = queryService.queryForAntall(QueryRequest(Områder.K9,venterKabalQuery))
+        val venterKabal = queryService.queryForAntall(QueryRequest(tilgang, Områder.K9, venterKabalQuery))
         val venterAnnet = (statusAntall[Oppgavestatus.VENTER.kode] ?: 0L) - venterKabal
 
         fun kildeQuery(vararg ekstraFiltre: Oppgavefilter) =
@@ -176,15 +178,16 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
     }
 
     private fun hentFraDatabase(kode6: Boolean): List<StatuskortDto> {
+        val tilgang = QueryTilgang.fraBoolean(kode6)
         val personbeskyttelse = if (kode6) kunKode6 else ikkeKode6
         val tall = StatusGruppe.entries.map { gruppe ->
             when (gruppe) {
-                StatusGruppe.BEHANDLINGER -> byggStatuskort(gruppe, personbeskyttelse, ikkePunsj)
-                StatusGruppe.FØRSTEGANG -> byggStatuskort(gruppe, personbeskyttelse, førstegang)
-                StatusGruppe.REVURDERING -> byggStatuskort(gruppe, personbeskyttelse, revurdering)
-                StatusGruppe.FEILUTBETALING -> byggStatuskort(gruppe, personbeskyttelse, feilutbetaling)
-                StatusGruppe.KLAGE -> byggKlageStatuskort(personbeskyttelse)
-                StatusGruppe.PUNSJ -> byggStatuskort(gruppe, personbeskyttelse, punsj)
+                StatusGruppe.BEHANDLINGER -> byggStatuskort(gruppe, tilgang, personbeskyttelse, ikkePunsj)
+                StatusGruppe.FØRSTEGANG -> byggStatuskort(gruppe, tilgang, personbeskyttelse, førstegang)
+                StatusGruppe.REVURDERING -> byggStatuskort(gruppe, tilgang, personbeskyttelse, revurdering)
+                StatusGruppe.FEILUTBETALING -> byggStatuskort(gruppe, tilgang, personbeskyttelse, feilutbetaling)
+                StatusGruppe.KLAGE -> byggKlageStatuskort(tilgang, personbeskyttelse)
+                StatusGruppe.PUNSJ -> byggStatuskort(gruppe, tilgang, personbeskyttelse, punsj)
             }
         }
 

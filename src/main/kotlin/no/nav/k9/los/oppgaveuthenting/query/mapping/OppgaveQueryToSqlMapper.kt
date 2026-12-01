@@ -11,7 +11,7 @@ object OppgaveQueryToSqlMapper {
         felter: Map<OmrådeOgKode, OppgavefeltMedMer>,
         request: QueryRequest,
         now: LocalDateTime
-    ): OppgaveQuerySqlBuilder {
+    ): PartisjonertOppgaveQuerySqlBuilder {
         val oppgavestatusFilter = traverserFiltereOgFinnOppgavestatus(request)
         val ferdigstiltDatofilter = traverserFiltereOgFinnFerdigstiltDatofilter(request)
 
@@ -24,6 +24,7 @@ object OppgaveQueryToSqlMapper {
         now: LocalDateTime
     ): OppgaveQuerySqlBuilder {
         val query = utledSqlBuilder(felter, request, now)
+        query.medTilgang(request.tilgang)
         val combineOperator = CombineOperator.AND
         håndterFiltere(query, felter, query.filterRens(felter, request.oppgaveQuery.filtere), combineOperator)
         if (request.fjernReserverte) {
