@@ -8,18 +8,18 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonInclude(JsonInclude.Include.ALWAYS)
 data class UngBehandling(
-    val sakId: String? = null,
+    val saksnummer: String? = null,
+    val ytelseType: String = "UNG",
     val behandlingId: String,
     @field:SensitiveField
     val søkersAktørId: Aktør,
     val funksjonellTid: OffsetDateTime? = null,
     val tekniskTid: OffsetDateTime? = null,
-    val mottattDato: LocalDate? = null,
-    val registrertDato: LocalDate? = null,
+    val mottattDato: LocalDateTime? = null,
+    val registrertDato: LocalDateTime? = null,
     val vedtaksDato: LocalDate? = null,
-    val saksnummer: String? = null,
     val behandlingType: String? = null,
     val behandlingTypeBeskrivelse: String? = null,
     val behandlingStatus: String? = null,

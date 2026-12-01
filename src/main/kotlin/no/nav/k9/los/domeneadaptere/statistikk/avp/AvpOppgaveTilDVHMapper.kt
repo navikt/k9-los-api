@@ -24,13 +24,12 @@ class AvpOppgaveTilDVHMapper {
         val resultattype = oppgave.hentVerdi(AktivitetspengerFelter.Behandling.RESULTATTYPE.id)?.let { BehandlingResultatType.fraKode(it) }
 
         return AvpBehandling(
-            sakId = oppgave.hentVerdi(AktivitetspengerFelter.Sak.SAKSNUMMER.id),
             behandlingId = oppgave.eksternId,
             søkersAktørId = Aktør(oppgave.hentVerdi(AktivitetspengerFelter.Sak.AKTOR_ID.id)!!.toLong(), "Søker", "Søker"),
             funksjonellTid = LocalDateTime.parse(oppgave.eksternVersjon).atZone(zoneId).toOffsetDateTime(),
             tekniskTid = OffsetDateTime.now(zoneId),
-            mottattDato = oppgave.hentVerdi(AktivitetspengerFelter.Sak.MOTTATT_DATO.id)?.let { LocalDateTime.parse(it).toLocalDate() },
-            registrertDato = oppgave.hentVerdi(AktivitetspengerFelter.Sak.REGISTRERT_DATO.id)?.let { LocalDateTime.parse(it).toLocalDate() },
+            mottattDato = oppgave.hentVerdi(AktivitetspengerFelter.Sak.MOTTATT_DATO.id)?.let { LocalDateTime.parse(it) },
+            registrertDato = oppgave.hentVerdi(AktivitetspengerFelter.Sak.REGISTRERT_DATO.id)?.let { LocalDateTime.parse(it) },
             vedtaksDato = oppgave.hentVerdi(AktivitetspengerFelter.Vedtak.DATO.id)?.let { LocalDate.parse(it) },
             saksnummer = oppgave.hentVerdi(AktivitetspengerFelter.Sak.SAKSNUMMER.id),
             behandlingType = behandlingType?.kode,
