@@ -2,6 +2,7 @@ package no.nav.k9.los.uttrekk
 
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.mapping.Personbeskyttelsefilter
 import org.slf4j.LoggerFactory
 import kotlin.time.measureTime
 
@@ -18,7 +19,7 @@ class UttrekkJobb(
             val resultat = oppgaveQueryService.query(
                 QueryRequest(
                     område = uttrekk.område,
-                    oppgaveQuery = uttrekk.query,
+                    oppgaveQuery = Personbeskyttelsefilter.migrer(uttrekk.query),
                     avgrensning = uttrekk.avgrensning
                 )
             )

@@ -160,11 +160,13 @@ class OppgaveQueryRepository(
             Oppgavefelt(
                 område = null,
                 kode = "personbeskyttelse",
-                visningsnavn = "Kode 7 eller egen ansatt",
+                visningsnavn = "Personbeskyttelse",
                 tolkes_som = "String",
-                synlighet = Synlighet.UNDER_STREKEN,
+                synlighet = Synlighet.OVER_STREKEN,
                 verdiforklaringerErUttømmende = true,
-                verdiforklaringer = PersonBeskyttelseType.entries.map {
+                verdiforklaringer = PersonBeskyttelseType.entries.filterNot {
+                    it == PersonBeskyttelseType.KODE7_ELLER_EGEN_ANSATT || it == PersonBeskyttelseType.UGRADERT
+                }.map {
                     Verdiforklaring(
                         verdi = it.kode,
                         visningsnavn = it.beskrivelse,
