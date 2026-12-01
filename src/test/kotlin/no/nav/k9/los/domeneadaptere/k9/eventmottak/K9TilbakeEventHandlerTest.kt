@@ -15,6 +15,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
@@ -85,6 +86,7 @@ class K9TilbakeEventHandlerTest : AbstractK9LosIntegrationTest() {
 
         val antall = oppgaveQueryService.queryForAntall(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9,
                 OppgaveQuery(
                     listOf(

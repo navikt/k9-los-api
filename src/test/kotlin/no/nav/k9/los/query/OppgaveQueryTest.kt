@@ -77,6 +77,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
 
         val result = get<OppgaveQueryService>().queryForOppgave(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9, oppgaveQuery
             )
         )
@@ -97,6 +98,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
 
         val result = get<OppgaveQueryService>().queryForOppgave(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9, oppgaveQuery
             )
         )
@@ -112,6 +114,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             get<OppgaveQueryService>().queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
                         listOf(
                             byggFilter(
@@ -128,6 +131,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             get<OppgaveQueryService>().queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
                         listOf(
                             byggFilter(
@@ -144,6 +148,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             get<OppgaveQueryService>().queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
                         listOf(
                             byggFilter(
@@ -160,6 +165,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             get<OppgaveQueryService>().queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
                         listOf(
                             byggFilter(
@@ -184,6 +190,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             get<OppgaveQueryService>().queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
                                 listOf(
                                     byggFilter(
@@ -200,6 +207,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(
@@ -216,6 +224,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(
@@ -241,6 +250,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(
@@ -255,6 +265,7 @@ class OppgaveQueryTest : AbstractK9LosIntegrationTest() {
         ).isNotEmpty()
 
         val request = QueryRequest(
+            QueryTilgang.SYSTEM,
             Områder.K9, OppgaveQuery(
 listOf(
 byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15"),
@@ -270,6 +281,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(
@@ -295,6 +307,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -308,6 +321,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -321,6 +335,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -334,6 +349,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -347,6 +363,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -360,6 +377,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -383,6 +401,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -396,6 +415,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -409,6 +429,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -422,6 +443,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -435,6 +457,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -448,6 +471,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -471,6 +495,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -488,6 +513,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -506,6 +532,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.EQUALS, behandlingUuid),
@@ -530,11 +557,12 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             .lagOgLagre()
 
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, OppgaveQuery(listOf())))).isNotEmpty()
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, OppgaveQuery(listOf())))).isNotEmpty()
 
         assertThat(
             queryForOppgave(
                 QueryRequest(
+                    QueryTilgang.SYSTEM,
                     Områder.K9, OppgaveQuery(
            listOf(
                byggFilter(FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.IN),
@@ -558,7 +586,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        val result = queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery))
+        val result = queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery))
         assertThat(result).hasSize(1)
     }
 
@@ -575,7 +603,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        val result = queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery))
+        val result = queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery))
         assertThat(result).hasSize(1)
     }
 
@@ -592,12 +620,12 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        val result = queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery))
+        val result = queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery))
         assertThat(result).isEmpty()
     }
 
-    @Test // Query er ikke ment som tilgangskontroll, men en kjapp måte å utføre filtrering før tilgangssjekk gjøres på resultatet
-    fun `Resultat skal inneholde alle sikkerhetsklassifiseringer når ikke beskyttelse eller egen ansatt er spesifisert i filtre`() {
+    @Test
+    fun `Systemspørring finner kode 6 uten personbeskyttelsesfilter`() {
         val eksternId = lagOppgaveMedPepCache(kode6 = true, kode7 = true, egenAnsatt = true)
 
         val query = OppgaveQuery(
@@ -606,7 +634,45 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).isNotEmpty()
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isNotEmpty()
+    }
+
+    @Test
+    fun `Saksbehandlerspørring avgrenser kode 6 før telling og utelater oppgaver uten cache`() {
+        val kode6 = lagOppgaveMedPepCache(kode6 = true)
+        val kode6OgKode7 = lagOppgaveMedPepCache(kode6 = true, kode7 = true)
+        val kode7 = lagOppgaveMedPepCache(kode7 = true)
+        val egenAnsatt = lagOppgaveMedPepCache(egenAnsatt = true)
+        val ordinær = lagOppgaveMedPepCache()
+        val utenCache = lagOppgave()
+        val oppgaver = byggFilter(
+            FeltType.BEHANDLINGUUID, EksternFeltverdiOperator.IN, kode6, kode6OgKode7, kode7, egenAnsatt, ordinær, utenCache,
+        )
+        val utenKode7OgEgenAnsatt = byggFilter(
+            FeltType.PERSONBESKYTTELSE, EksternFeltverdiOperator.NOT_IN,
+            PersonBeskyttelseType.KODE7.kode, PersonBeskyttelseType.EGEN_ANSATT.kode,
+        )
+        val kunKode6 = byggFilter(
+            FeltType.PERSONBESKYTTELSE, EksternFeltverdiOperator.EQUALS, PersonBeskyttelseType.KODE6.kode,
+        )
+        val queryService = get<OppgaveQueryService>()
+        val skjermet = QueryRequest(QueryTilgang.KUN_KODE6, Områder.K9, OppgaveQuery(listOf(oppgaver)))
+        val vanlig = skjermet.copy(tilgang = QueryTilgang.UTEN_KODE6)
+
+        assertThat(queryService.queryForOppgave(skjermet).map { it.eksternId })
+            .containsExactlyInAnyOrder(kode6, kode6OgKode7)
+        assertThat(queryService.queryForOppgave(vanlig).map { it.eksternId })
+            .containsExactlyInAnyOrder(kode7, egenAnsatt, ordinær)
+        assertThat(queryService.queryForAntall(skjermet.copy(oppgaveQuery = OppgaveQuery(listOf(oppgaver, utenKode7OgEgenAnsatt)))))
+            .isEqualTo(1L)
+        assertThat(queryService.queryForAntall(vanlig.copy(oppgaveQuery = OppgaveQuery(listOf(oppgaver, utenKode7OgEgenAnsatt)))))
+            .isEqualTo(1L)
+        assertThat(queryService.queryForOppgave(vanlig.copy(oppgaveQuery = OppgaveQuery(listOf(oppgaver, kunKode6)))))
+            .isEmpty()
+
+        val eller = CombineOppgavefilter(CombineOperator.OR, listOf(kunKode6, utenKode7OgEgenAnsatt))
+        assertThat(queryService.queryForOppgave(vanlig.copy(oppgaveQuery = OppgaveQuery(listOf(oppgaver, eller)))).map { it.eksternId })
+            .containsExactly(ordinær)
     }
 
     @Test // Ikke tilgangskontroll, men kun ment for ytelsesoptimalisering
@@ -624,7 +690,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).isNotEmpty()
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isNotEmpty()
     }
 
     @Test
@@ -644,7 +710,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).isNotEmpty()
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isNotEmpty()
     }
 
     @Test
@@ -664,7 +730,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).isNotEmpty()
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isNotEmpty()
     }
 
     @Test
@@ -686,7 +752,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).isEmpty()
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isEmpty()
     }
 
     @Test
@@ -699,7 +765,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
         fun treff(operator: EksternFeltverdiOperator, vararg beskyttelse: PersonBeskyttelseType): List<String> {
             val personbeskyttelse = byggFilter(FeltType.PERSONBESKYTTELSE, operator, *beskyttelse.map { it.kode }.toTypedArray())
-            return queryForOppgave(QueryRequest(Områder.K9, OppgaveQuery(listOf(filter, personbeskyttelse))))
+            return queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, OppgaveQuery(listOf(filter, personbeskyttelse))))
                 .map { it.eksternId }
         }
 
@@ -727,7 +793,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
                 )
             )
         )
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).hasSize(1)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).hasSize(1)
     }
 
     @Test
@@ -748,7 +814,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
                 )
             )
         )
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).hasSize(1)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).hasSize(1)
     }
 
     @Test
@@ -770,7 +836,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
                 )
             )
         )
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).hasSize(1)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).hasSize(1)
     }
 
     @Test
@@ -820,9 +886,9 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
         val queryService = get<OppgaveQueryService>()
 
-        assertThat(queryService.queryForAntall(QueryRequest(Områder.K9, query, fjernReserverte = true))).isEqualTo(1)
+        assertThat(queryService.queryForAntall(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query, fjernReserverte = true))).isEqualTo(1)
 
-        assertThat(queryService.queryForAntall(QueryRequest(Områder.K9, query, fjernReserverte = false))).isEqualTo(2)
+        assertThat(queryService.queryForAntall(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query, fjernReserverte = false))).isEqualTo(2)
     }
 
     @Test
@@ -846,20 +912,20 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
         val queryService = get<OppgaveQueryService>()
 
-        assertThat(queryService.queryForAntall(QueryRequest(Områder.K9, query))).isEqualTo(2)
+        assertThat(queryService.queryForAntall(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isEqualTo(2)
 
         assertThat(
             queryService.queryForOppgave(
-                QueryRequest(Områder.K9, query,
+                QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query,
                     avgrensning = Avgrensning.maxAntall(1)
                 )
             ).size
         ).isEqualTo(1)
 
-        assertThat(queryService.queryForAntall(QueryRequest(Områder.K9,query))).isEqualTo(2)
+        assertThat(queryService.queryForAntall(QueryRequest(QueryTilgang.SYSTEM, Områder.K9,query))).isEqualTo(2)
 
-        val søk1 = queryService.queryForOppgaveEksternId(QueryRequest(Områder.K9, query, avgrensning = Avgrensning.paginert(1, 1)))
-        val søk2 = queryService.queryForOppgaveEksternId(QueryRequest(Områder.K9, query, avgrensning = Avgrensning.paginert(1, 2)))
+        val søk1 = queryService.queryForOppgaveEksternId(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query, avgrensning = Avgrensning.paginert(1, 1)))
+        val søk2 = queryService.queryForOppgaveEksternId(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query, avgrensning = Avgrensning.paginert(1, 2)))
 
         assertThat(søk1.size).isEqualTo(1)
         assertThat(søk2.size).isEqualTo(1)
@@ -883,7 +949,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery)).size).isEqualTo(1)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery)).size).isEqualTo(1)
     }
 
     @Test
@@ -901,7 +967,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery)).size).isEqualTo(1)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery)).size).isEqualTo(1)
 
         val oppgaveQuery2 = OppgaveQuery(
             listOf(
@@ -909,14 +975,14 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery2)).size).isEqualTo(0)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery2)).size).isEqualTo(0)
 
         val oppgaveQuery4 = OppgaveQuery(
             listOf(
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery4)).size).isEqualTo(2)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery4)).size).isEqualTo(2)
 
         val oppgaveQuery5 = OppgaveQuery(
             listOf(
@@ -929,7 +995,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery5)).size).isEqualTo(2)
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery5)).size).isEqualTo(2)
     }
 
     @Test
@@ -950,7 +1016,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             )
         )
 
-        assertThat(queryForOppgave(QueryRequest(Områder.K9, query))).isEmpty()
+        assertThat(queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isEmpty()
     }
 
     @Test
@@ -970,6 +1036,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
         val resultat = get<OppgaveQueryService>().queryForOppgaveEksternId(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9, OppgaveQuery(
    filtere = listOf(
        byggFilter(FeltType.FERDIGSTILT_DATO, EksternFeltverdiOperator.EQUALS, "2025-01-01"),
@@ -993,6 +1060,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
 
         val resultat = executeQuery(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9, OppgaveQuery(
    filtere = listOf(
        byggFilter(FeltType.OPPGAVE_STATUS, EksternFeltverdiOperator.EQUALS, "LUKKET"),
@@ -1028,7 +1096,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         val queryService = get<OppgaveQueryService>()
-        val resultat = queryService.query(QueryRequest(Områder.K9, query))
+        val resultat = queryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         val grupper = resultat
         assertThat(grupper).hasSize(2)
@@ -1056,7 +1124,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         val queryService = get<OppgaveQueryService>()
-        val resultat = queryService.query(QueryRequest(Områder.K9, query))
+        val resultat = queryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         val grupper = resultat
         assertThat(grupper).hasSize(2)
@@ -1087,7 +1155,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         val queryService = get<OppgaveQueryService>()
-        assertThat(queryService.queryForAntall(QueryRequest(Områder.K9, query))).isEqualTo(3L)
+        assertThat(queryService.queryForAntall(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))).isEqualTo(3L)
     }
 
     @Test
@@ -1111,7 +1179,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         val queryService = get<OppgaveQueryService>()
-        val resultat = queryService.query(QueryRequest(Områder.K9, query))
+        val resultat = queryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         val grupper = resultat
         assertThat(grupper.map { it.feltverdier.first().verdi }).containsExactly("BT-002", "BT-004")
@@ -1140,7 +1208,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             ),
         )
 
-        val resultat = get<OppgaveQueryService>().query(QueryRequest(Områder.K9, query))
+        val resultat = get<OppgaveQueryService>().query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         val grupper = resultat
         assertThat(grupper.map { it.feltverdier.first().verdi }).containsExactly("BT-001", "BT-002", "BT-003")
@@ -1170,7 +1238,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             ),
         )
 
-        val resultat = get<OppgaveQueryService>().query(QueryRequest(Områder.K9, query))
+        val resultat = get<OppgaveQueryService>().query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         val grupper = resultat
         assertThat(grupper.map { it.feltverdier.first().verdi }).containsExactly("BT-001", "BT-003", "BT-002")
@@ -1201,7 +1269,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         val exception = assertThrows<IllegalArgumentException> {
-            get<OppgaveQueryService>().query(QueryRequest(Områder.K9, query))
+            get<OppgaveQueryService>().query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
         }
         assertThat(exception.message).isNotNull().contains("Fant ingen aggregert felt for sortering")
     }
@@ -1227,7 +1295,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         val exception = assertThrows<IllegalArgumentException> {
-            get<OppgaveQueryService>().query(QueryRequest(Områder.K9, query))
+            get<OppgaveQueryService>().query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
         }
         assertThat(exception.message).isNotNull().contains("Aggregert sortering er tvetydig")
     }
@@ -1250,7 +1318,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             ),
         )
 
-        val resultat = get<OppgaveQueryService>().query(QueryRequest(Områder.K9, query))
+        val resultat = get<OppgaveQueryService>().query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         val rad = resultat.single()
         assertThat(rad.aggregeringer.first { it.type == Aggregeringsfunksjon.SUM }.verdi).isEqualTo(300L)
@@ -1275,7 +1343,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
             ),
         )
 
-        val resultat = get<OppgaveQueryService>().query(QueryRequest(Områder.K9, query))
+        val resultat = get<OppgaveQueryService>().query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         val rad = resultat.single()
         assertThat(checkNotNull(rad.aggregeringer.first { it.type == Aggregeringsfunksjon.MIN }.verdi)).isInstanceOf<String>().startsWith("2023-05-14 08:15:00")
@@ -1297,7 +1365,7 @@ byggFilter(FeltType.MOTTATT_DATO, EksternFeltverdiOperator.EQUALS, "2023-05-15")
         )
 
         val exception = assertThrows<IllegalArgumentException> {
-            get<OppgaveQueryService>().query(QueryRequest(Områder.K9, query))
+            get<OppgaveQueryService>().query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
         }
         assertThat(exception.message).isNotNull().contains("kun for heltallsfelt")
     }

@@ -11,6 +11,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
@@ -146,6 +147,7 @@ class K9FerdigstiltePerEnhetService(
         parameter: FerdigstiltParameter,
     ): Int {
         val request = QueryRequest(
+            tilgang = QueryTilgang.SYSTEM,
             område = Områder.K9,
             oppgaveQuery = OppgaveQuery(
                 filtere = buildList {

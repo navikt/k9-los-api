@@ -410,15 +410,14 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
             )
         }
 
-        // Kommenter inn etter første deploy
-//        add(
-//            PlanlagtJobb.Oppstart(
-//                navn = "PersonbeskyttelseFiltermigrering",
-//                prioritet = 1,
-//            ) {
-//                PersonbeskyttelseFiltermigrering(koin.get<TransactionalManager>()).kjør()
-//            }
-//        )
+        add(
+            PlanlagtJobb.Oppstart(
+                navn = "PersonbeskyttelseFiltermigrering",
+                prioritet = 1,
+            ) {
+                PersonbeskyttelseFiltermigrering(koin.get<TransactionalManager>()).kjør()
+            }
+        )
 
         if (configuration.koinProfile.kjørerUtenforNais) {
             add(

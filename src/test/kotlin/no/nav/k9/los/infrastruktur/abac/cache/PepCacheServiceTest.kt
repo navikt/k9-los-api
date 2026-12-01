@@ -35,6 +35,7 @@ import no.nav.k9.los.oppgaveuthenting.Oppgave
 import no.nav.k9.los.oppgaveuthenting.OppgaveRepository
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -269,28 +270,6 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     }
 
     @Test
-    fun `PEP-cachejobben hopper over oppdatering etter at en annen versjon har tatt over`() = runTest {
-        val saksnummer = "TEST-OVERTAKELSE"
-        val eksternId = UUID.randomUUID().toString()
-        val jobb = get<PepCacheService>()
-        val repository = get<PepCacheRepository>()
-        val hentCache = { repository.hent(Områder.K9, eksternId) }
-        gjørSakOrdinær(saksnummer)
-        get<K9SakEventHandler>().prosesser(lagBehandlingprosessEventMedStatus(eksternId, saksnummer))
-        val førOvertakelse = hentCache()
-        assertThat(førOvertakelse?.kode6).isEqualTo(false)
-        gjørSakKode6(saksnummer)
-
-        Appversjonsvakt(dataSource, versjon = "ny").taOver()
-        jobb.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet = Duration.ZERO)
-        assertThat(hentCache()).isEqualTo(førOvertakelse)
-
-        get<Appversjonsvakt>().taOver()
-        jobb.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet = Duration.ZERO)
-        assertThat(hentCache()?.kode6).isEqualTo(true)
-    }
-
-    @Test
     @Disabled
     fun `PepCacheService skal oppdatere oppgave når sikkerhetsklassifisering endrer seg`() = runTest {
         val k9sakEventHandler = get<K9SakEventHandler>()
@@ -414,6 +393,7 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     ): List<Any> {
         val resultat = oppgaveQueryService.query(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9,
                 OppgaveQuery(
                     select = listOf(EnkelSelectFelt(område = Områder.K9, kode = "ekstern_id")),

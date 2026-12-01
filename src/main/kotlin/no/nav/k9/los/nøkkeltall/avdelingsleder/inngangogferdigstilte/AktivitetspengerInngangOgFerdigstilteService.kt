@@ -13,6 +13,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.*
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
 import no.nav.ung.kodeverk.behandling.BehandlingType
@@ -79,6 +80,7 @@ class AktivitetspengerInngangOgFerdigstilteService(
     private fun hentGrupperte(filtre: List<Oppgavefilter>): List<TelleRad> {
         val resultat = queryService.query(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.AKTIVITETSPENGER,
                 OppgaveQuery(
                     filtere = filtre,
