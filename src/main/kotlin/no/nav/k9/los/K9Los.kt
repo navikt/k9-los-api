@@ -104,7 +104,9 @@ import org.koin.core.qualifier.named
 import org.koin.ktor.ext.getKoin
 import org.koin.ktor.plugin.Koin
 import java.time.Duration
+import java.time.LocalDateTime
 import java.util.*
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup as AvpOmrådesetup
@@ -411,11 +413,13 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
         }
 
         add(
-            PlanlagtJobb.Oppstart(
+            // Engangsjobb, som vil være no–op om den kjøres flere ganger.
+            // Settes opp til å kjøre 10 minutter etter oppstart slik at gammel pod ikke lenger kjører.
+            PlanlagtJobb.KjørPåTidspunkt(
                 navn = "PersonbeskyttelseFiltermigrering",
                 prioritet = 1,
+                kjørTidligst = LocalDateTime.now().plusMinutes(10)
             ) {
-                // Engangsjobb, som vil være no–op om den kjøres flere ganger
                 PersonbeskyttelseFiltermigrering(koin.get<TransactionalManager>()).kjør()
             }
         )
