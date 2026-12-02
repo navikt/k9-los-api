@@ -143,7 +143,7 @@ class PartisjonertOppgaveQuerySqlBuilder(
         return "$selectClause $fromClause $whereClause $groupByClause $orderByClause $pagingClause"
     }
 
-    internal fun medTilgang(tilgang: QueryTilgang) {
+    override fun medTilgang(tilgang: QueryTilgang) {
         val kode6 = when (tilgang) {
             QueryTilgang.KUN_KODE6 -> "TRUE"
             QueryTilgang.UTEN_KODE6 -> "FALSE"

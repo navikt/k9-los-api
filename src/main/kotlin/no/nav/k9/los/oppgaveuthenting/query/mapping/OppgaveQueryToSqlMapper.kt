@@ -11,7 +11,7 @@ object OppgaveQueryToSqlMapper {
         felter: Map<OmrådeOgKode, OppgavefeltMedMer>,
         request: QueryRequest,
         now: LocalDateTime
-    ): PartisjonertOppgaveQuerySqlBuilder {
+    ): OppgaveQuerySqlBuilder {
         val oppgavestatusFilter = traverserFiltereOgFinnOppgavestatus(request)
         val ferdigstiltDatofilter = traverserFiltereOgFinnFerdigstiltDatofilter(request)
 

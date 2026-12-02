@@ -8,8 +8,8 @@ import org.slf4j.LoggerFactory
 import kotlin.time.measureTime
 
 class UttrekkJobb(
-    val oppgaveQueryService: OppgaveQueryService,
-    val uttrekkTjeneste: UttrekkTjeneste,
+    private val oppgaveQueryService: OppgaveQueryService,
+    private val uttrekkTjeneste: UttrekkTjeneste,
     private val saksbehandlerRepository: SaksbehandlerRepository,
 ) {
     private var antallKjøringerUtenTreff = 0

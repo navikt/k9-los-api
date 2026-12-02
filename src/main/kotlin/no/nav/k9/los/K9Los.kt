@@ -415,6 +415,7 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 navn = "PersonbeskyttelseFiltermigrering",
                 prioritet = 1,
             ) {
+                // Engangsjobb, som vil være no–op om den kjøres flere ganger
                 PersonbeskyttelseFiltermigrering(koin.get<TransactionalManager>()).kjør()
             }
         )
