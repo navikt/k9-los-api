@@ -4,14 +4,56 @@ import kotliquery.queryOf
 import no.nav.k9.los.AbstractPostgresTest
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
+import no.nav.k9.los.kodeverk.PersonBeskyttelseType
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.CombineOppgavefilter
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
-import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator.IN
-import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator.NOT_IN
+import no.nav.k9.los.oppgaveuthenting.query.mapping.CombineOperator
+import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator.*
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class PersonbeskyttelseFiltermigreringTest : AbstractPostgresTest() {
+    @Test
+    fun `migrerer nøstede filtre og bevarer resten av spørringen`() {
+        val ugradert = FeltverdiOppgavefilter(null, "personbeskyttelse", IN, listOf("UGRADERT"))
+        val kombinert = FeltverdiOppgavefilter(null, "personbeskyttelse", EQUALS, listOf("KODE7_ELLER_EGEN_ANSATT"))
+        val status = FeltverdiOppgavefilter(null, "oppgavestatus", IN, listOf("AAPEN"))
+        val gammel = OppgaveQuery(
+            filtere = listOf(CombineOppgavefilter(CombineOperator.OR, listOf(ugradert, kombinert)), status),
+            order = listOf(EnkelOrderFelt(null, "sistEndret", false)),
+        )
+        val standard = FeltverdiOppgavefilter(null, "personbeskyttelse", NOT_IN, listOf("KODE7", "EGEN_ANSATT"))
+        val forventet = gammel.copy(
+            filtere = listOf(
+                CombineOppgavefilter(CombineOperator.OR, listOf(standard, standard.copy(operator = IN))), status,
+            )
+        )
+
+        val migrert = PersonbeskyttelseFiltermigrering.migrer(gammel)
+
+        assertEquals(forventet, migrert)
+        assertEquals(migrert, PersonbeskyttelseFiltermigrering.migrer(migrert))
+        assertEquals(
+            standard, FeltverdiOppgavefilter(
+                område = null,
+                kode = "personbeskyttelse",
+                operator = NOT_IN,
+                verdi = listOf(PersonBeskyttelseType.KODE7.kode, PersonBeskyttelseType.EGEN_ANSATT.kode),
+            )
+        )
+    }
+
+    @Test
+    fun `migrerer negativt kombinasjonsvalg med flere verdier`() {
+        val gammeltFilter =
+            FeltverdiOppgavefilter(null, "personbeskyttelse", NOT_IN, listOf("KODE6", "KODE7_ELLER_EGEN_ANSATT"))
+        val migrert = PersonbeskyttelseFiltermigrering.migrer(OppgaveQuery(listOf(gammeltFilter)))
+
+        assertEquals(listOf(gammeltFilter.copy(verdi = listOf("KODE6", "KODE7", "EGEN_ANSATT"))), migrert.filtere)
+    }
+
     @Test
     fun `gjentatt kjøring endrer ikke allerede migrerte køer og lagrede søk`() {
         val txManager = TransactionalManager(dataSource)
