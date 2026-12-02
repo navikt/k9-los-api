@@ -488,8 +488,6 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     single<AvstemmingsTjeneste> {
         AvstemmingsTjeneste(
             oppgaveQueryService = get(),
-            pepCacheRepository = get(),
-            pepClient = get(),
             k9SakAvstemmingsklient = get(),
             k9KlageAvstemmingsklient = get(),
             k9PunsjAvstemmingsklient = get(),
