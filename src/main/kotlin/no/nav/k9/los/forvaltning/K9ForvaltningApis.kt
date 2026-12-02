@@ -18,6 +18,7 @@ import no.nav.k9.los.domeneadaptere.statistikk.StatistikkRepository
 import no.nav.k9.los.infrastruktur.abac.IPepClient
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.infrastruktur.rest.RequestContextService
+import no.nav.k9.los.infrastruktur.rest.idToken
 import no.nav.k9.los.infrastruktur.rest.område
 import no.nav.k9.los.infrastruktur.utils.IkkeImplementertException
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
@@ -351,7 +352,7 @@ fun Route.K9ForvaltningApis() {
         requestContextService.withRequestContext(call) {
             if (pepClient.kanLeggeUtDriftsmelding()) {
                 val fagsystem = Fagsystem.fraParameter(call.parameters["fagsystem"]!!)
-                val avstemmingsrapport = avstemmingsTjeneste.avstem(fagsystem)
+                val avstemmingsrapport = avstemmingsTjeneste.avstem(fagsystem, coroutineContext.idToken())
                 call.respond(objectMapper.writeValueAsString(avstemmingsrapport))
             } else {
                 call.respond(HttpStatusCode.Forbidden)

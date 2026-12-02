@@ -11,6 +11,7 @@ import no.nav.helse.dusseldorf.oauth2.client.AccessTokenClient
 import no.nav.helse.dusseldorf.oauth2.client.CachedAccessTokenClient
 import no.nav.k9.los.domeneadaptere.avstemming.k9.saksbehandling.Behandlingstilstand
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.TransientException
+import no.nav.k9.los.infrastruktur.idtoken.IIdToken
 import no.nav.k9.los.infrastruktur.rest.NavHeaders
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import org.slf4j.Logger
@@ -30,13 +31,13 @@ class RestSakAvstemmingsklient(
     private val scopes = setOf(scope)
     private val cachedAccessTokenClient = CachedAccessTokenClient(accessTokenClient)
 
-    override fun hentÅpneBehandlinger(): List<Behandlingstilstand> {
+    override fun hentÅpneBehandlinger(idToken: IIdToken): List<Behandlingstilstand> {
         return runBlocking {
-            hent()
+            hent(idToken)
         }
     }
 
-    private suspend fun hent(): List<Behandlingstilstand> {
+    private suspend fun hent(idToken: IIdToken): List<Behandlingstilstand> {
         val response = Retry.retry(
             tries = 3,
             operation = "hentAvstemming",
@@ -46,8 +47,8 @@ class RestSakAvstemmingsklient(
         ) {
             httpClient.get("${url}/los/avstemming/behandlingstilstand-alle-ikke-avsluttede") {
                 header(
-                    //OBS! Dette kalles bare med system token, og skal ikke brukes ved saksbehandler token
-                    HttpHeaders.Authorization, cachedAccessTokenClient.getClientCredentialsAccessToken(scopes).asAuthoriationHeader()
+                    // Endepunktet er beskyttet med DRIFT, så innlogget bruker må ha driftsrolle
+                    HttpHeaders.Authorization, cachedAccessTokenClient.getOnBehalfOfAccessToken(scopes, idToken.value).asAuthoriationHeader()
                 )
                 header(HttpHeaders.Accept, "application/json")
                 header(HttpHeaders.ContentType, "application/json")

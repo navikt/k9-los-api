@@ -748,33 +748,79 @@ class SakEventTilOppgaveMapperTest {
     // --- totrinnskontroll ---
 
     @Test
-    fun `foreslå vedtak markerer totrinnskontroll`() {
-        val feltverdier = feltverdier(lagEvent(aksjonspunktTilstander = listOf(ap(FORESLÅ_VEDTAK_AP))))
+    fun `del1 markerer totrinnskontroll for foreslå og beslutte vilkår med mindre aksjonspunktet er avbrutt`() {
+        listOf(NAV_KONTOR_AP, AksjonspunktDefinisjon.NAV_KONTOR_BESLUTTER_VILKÅR).forEach { aksjonspunkt ->
+            listOf(AksjonspunktStatus.OPPRETTET, AksjonspunktStatus.UTFØRT, AksjonspunktStatus.AVBRUTT).forEach { status ->
+                val feltverdier = feltverdier(
+                    lagEvent(
+                        behandlingSteg = BehandlingStegType.NAV_KONTOR_FORESLÅ_VILKÅR.kode,
+                        aksjonspunktTilstander = listOf(ap(aksjonspunkt, status)),
+                    )
+                )
 
-        assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("true")
+                assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id))
+                    .isEqualTo((status != AksjonspunktStatus.AVBRUTT).toString())
+            }
+        }
     }
 
     @Test
-    fun `utført foreslå vedtak markerer fortsatt totrinnskontroll`() {
+    fun `del2 markerer ikke totrinnskontroll for nav-kontoraksjonspunkt`() {
         val feltverdier = feltverdier(
-            lagEvent(aksjonspunktTilstander = listOf(ap(FORESLÅ_VEDTAK_AP, AksjonspunktStatus.UTFØRT)))
-        )
-
-        assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("true")
-    }
-
-    @Test
-    fun `avbrutt foreslå vedtak gir ikke totrinnskontroll`() {
-        val feltverdier = feltverdier(
-            lagEvent(aksjonspunktTilstander = listOf(ap(FORESLÅ_VEDTAK_AP, AksjonspunktStatus.AVBRUTT)))
+            lagEvent(
+                behandlingSteg = BehandlingStegType.FORESLÅ_VEDTAK.kode,
+                aksjonspunktTilstander = listOf(ap(NAV_KONTOR_AP)),
+            )
         )
 
         assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("false")
     }
 
     @Test
-    fun `uten foreslå vedtak er det ingen totrinnskontroll`() {
-        val feltverdier = feltverdier(lagEvent(aksjonspunktTilstander = listOf(ap(NAV_SENTRALT_AP))))
+    fun `del2 markerer totrinnskontroll for foreslå vedtak med mindre aksjonspunktet er avbrutt`() {
+        listOf(AksjonspunktStatus.OPPRETTET, AksjonspunktStatus.UTFØRT, AksjonspunktStatus.AVBRUTT).forEach { status ->
+            val feltverdier = feltverdier(
+                lagEvent(
+                    behandlingSteg = BehandlingStegType.FORESLÅ_VEDTAK.kode,
+                    aksjonspunktTilstander = listOf(ap(FORESLÅ_VEDTAK_AP, status)),
+                )
+            )
+
+            assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id))
+                .isEqualTo((status != AksjonspunktStatus.AVBRUTT).toString())
+        }
+    }
+
+    @Test
+    fun `fatter vedtak markerer totrinnskontroll`() {
+        val feltverdier = feltverdier(lagEvent(aksjonspunktTilstander = listOf(ap(FATTER_VEDTAK_AP))))
+
+        assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("true")
+    }
+
+    @Test
+    fun `utført fatter vedtak markerer fortsatt totrinnskontroll`() {
+        val feltverdier = feltverdier(
+            lagEvent(aksjonspunktTilstander = listOf(ap(FATTER_VEDTAK_AP, AksjonspunktStatus.UTFØRT)))
+        )
+
+        assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("true")
+    }
+
+    @Test
+    fun `avbrutt fatter vedtak gir ikke totrinnskontroll`() {
+        val feltverdier = feltverdier(
+            lagEvent(aksjonspunktTilstander = listOf(ap(FATTER_VEDTAK_AP, AksjonspunktStatus.AVBRUTT)))
+        )
+
+        assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("false")
+    }
+
+    @Test
+    fun `uten foreslå eller fatte vedtak er det ingen totrinnskontroll i del2`() {
+        val feltverdier = feltverdier(
+            lagEvent(aksjonspunktTilstander = listOf(ap(NAV_SENTRALT_AP)))
+        )
 
         assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("false")
     }

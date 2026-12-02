@@ -9,6 +9,7 @@ import no.nav.k9.los.domeneadaptere.avstemming.k9.saksbehandling.Behandlingstils
 import no.nav.k9.los.domeneadaptere.avstemming.k9.saksbehandling.SakAvstemmer
 import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
 import no.nav.k9.los.domeneadaptere.avstemming.k9.saksbehandling.systemklient.SakAvstemmingsklient
+import no.nav.k9.los.infrastruktur.idtoken.IIdToken
 import no.nav.k9.los.infrastruktur.utils.IkkeImplementertException
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
@@ -28,7 +29,7 @@ class AvstemmingsTjeneste(
 ) {
     private val log = LoggerFactory.getLogger(AvstemmingsTjeneste::class.java)
 
-    suspend fun avstem(fagsystem: Fagsystem) : Avstemmingsrapport {
+    suspend fun avstem(fagsystem: Fagsystem, idToken: IIdToken) : Avstemmingsrapport {
         log.info("Starter avstemming for fagsystem: $fagsystem")
         return when (fagsystem) {
             Fagsystem.K9SAK -> {
@@ -55,7 +56,7 @@ class AvstemmingsTjeneste(
                         @ManglerFlerområde Områder.K9,
                         query
                     )) }
-                    val åpneBehandlingerDeferred = async { k9SakAvstemmingsklient.hentÅpneBehandlinger() }
+                    val åpneBehandlingerDeferred = async { k9SakAvstemmingsklient.hentÅpneBehandlinger(idToken) }
                     åpneOppgaver = åpneOppgaverDeferred.await()
                     åpneBehandlinger = åpneBehandlingerDeferred.await()
                 }
@@ -63,7 +64,7 @@ class AvstemmingsTjeneste(
             }
             Fagsystem.K9KLAGE -> {
                 log.info("Henter åpne behandlinger fra K9Klage")
-                val åpneBehandlinger = k9KlageAvstemmingsklient.hentÅpneBehandlinger()
+                val åpneBehandlinger = k9KlageAvstemmingsklient.hentÅpneBehandlinger(idToken)
                 log.info("Mottatt åpne behandlinger fra K9Klage")
 
                 val query = OppgaveQuery(

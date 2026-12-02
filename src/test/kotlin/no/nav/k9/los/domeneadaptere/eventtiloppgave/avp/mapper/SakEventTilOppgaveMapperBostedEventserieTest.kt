@@ -77,7 +77,8 @@ class SakEventTilOppgaveMapperBostedEventserieTest {
             assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Soknad.NYE_KRAV.id)).isEqualTo("false")
             assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Saksbehandling.ANSVARLIG_SAKSBEHANDLER.id)).isEqualTo(null)
             assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Saksbehandling.ANSVARLIG_BESLUTTER.id)).isEqualTo(null)
-            assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id)).isEqualTo("false")
+            assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Vedtak.TOTRINNSKONTROLL.id))
+                .isEqualTo(listOf("false", "false", "false", "true", "true")[indeks])
             assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Ventetid.AKTIV_ARSAK.id)).isEqualTo(null)
             assertThat(feltverdier.verdiFor(AktivitetspengerFelter.Ventetid.AKTIV_FRIST.id)).isEqualTo(null)
             assertThat(feltverdier.verdierFor(AktivitetspengerFelter.Behandling.ARSAK.id)).containsOnly("ENDRET-BOSTED")
@@ -189,6 +190,5 @@ class SakEventTilOppgaveMapperBostedEventserieTest {
             .containsExactlyInAnyOrder("5130", "5140", "5100")
     }
 }
-
 
 
