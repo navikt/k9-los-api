@@ -70,7 +70,7 @@ object UngdomsprogramytelsenOppgavetyper : Oppgavetypekatalog(Ungdomsprogramytel
         valgfri(Ventetid.AKTIV_FRIST)
     }
 
-    val TILBAKE = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode, behandlingsUrl = null) {
+    val TILBAKE = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode, behandlingsUrl = ::fagsakUrl) {
         inkluder(fellesfelter)
         valgfri(UngdomsprogramytelsenFelter.Tilbake.FORSTE_FEILUTBETALING)
         valgfri(UngdomsprogramytelsenFelter.Tilbake.FEILUTBETALT_BELOP)

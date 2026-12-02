@@ -25,6 +25,7 @@ internal class InnloggetAnsattUngV2DtoTest {
         aktivitetspengerDel2SaksbehandlerTilgang = SaksbehandlerTilgangDto(false),
         aktuelleYtelser = emptySet(),
         kanOppgavestyreAktivitetspenger = false,
+        kanOppgavestyreUngdomsprogramytelse = false
     )
     private val ingenTilganger = Tilganger(false, false, false, false, false)
 

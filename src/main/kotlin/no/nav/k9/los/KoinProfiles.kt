@@ -403,7 +403,7 @@ fun common(app: Application, config: Configuration) = module {
             områdeRepository = get(),
             feltdefinisjonTjeneste = get(),
             oppgavetypeTjeneste = get(),
-            frontendUrl = config.aktivitetspengerFrontendUrl(),
+            frontendUrl = config.ungdomsprogramytelsenFrontendUrl(),
         )
     }
 

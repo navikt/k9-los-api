@@ -51,6 +51,8 @@ data class Configuration(private val config: ApplicationConfig) {
         config.getRequiredString("nav.register_urls.k9_punsj_frontend_url", secret = false)
     internal fun aktivitetspengerFrontendUrl() = config.getRequiredString("nav.register_urls.aktivitetspenger_frontend_url", secret = false)
 
+    internal fun ungdomsprogramytelsenFrontendUrl() = config.getRequiredString("nav.register_urls.ungdomsprogramytelsen_frontend_url", secret = false)
+
     internal fun sifAbacPdpUrl() = config.getRequiredString("nav.register_urls.sif_abac_pdp_url", secret = false)
     internal fun sifAbacPdpScope(): String {
         return "api://${when (koinProfile) {

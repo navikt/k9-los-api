@@ -102,6 +102,7 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     every { config.k9FrontendUrl() } returns "http://localhost:9000"
     every { config.k9PunsjFrontendUrl() } returns "http://localhost:8080"
     every { config.aktivitetspengerFrontendUrl() } returns "http://localhost:9005"
+    every { config.ungdomsprogramytelsenFrontendUrl() } returns "http://localhost:9006"
 
     single { KoinProfile.LOCAL }
 
@@ -255,7 +256,7 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
             områdeRepository = get(),
             feltdefinisjonTjeneste = get(),
             oppgavetypeTjeneste = get(),
-            frontendUrl = config.aktivitetspengerFrontendUrl(),
+            frontendUrl = config.ungdomsprogramytelsenFrontendUrl(),
         )
     }
     single {

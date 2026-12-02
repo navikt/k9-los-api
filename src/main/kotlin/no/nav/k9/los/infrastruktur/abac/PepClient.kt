@@ -4,6 +4,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.oppgavedefinisjon.AktivitetspengerFelter
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.oppgavedefinisjon.UngdomsprogramytelsenFelter
 import no.nav.k9.los.infrastruktur.abac.tilganger.Tilganger
 import no.nav.k9.los.infrastruktur.azuregraph.IAzureGraphService
 import no.nav.k9.los.infrastruktur.idtoken.IIdToken
@@ -45,9 +46,7 @@ class PepClient(
 
     override suspend fun basisTilgangIOmråder(): Set<Områder> = coroutineScope {
         suspend fun harBasisTilgang(område: Områder): Boolean =
-            if (område == Områder.UNGDOMSPROGRAMYTELSEN)
-                false
-            else try {
+            try {
                 tilganger(område).basis
             } catch (e: CancellationException) {
                 throw e
@@ -109,8 +108,8 @@ class PepClient(
                 }
             }
 
-            Områder.AKTIVITETSPENGER -> {
-                val saksnummer = oppgave.hentVerdi("saksnummer")
+            Områder.AKTIVITETSPENGER, Områder.UNGDOMSPROGRAMYTELSEN -> {
+                val saksnummer = oppgave.hent(AktivitetspengerFelter.Sak.SAKSNUMMER)
                 return !saksnummer.isNullOrBlank() && sifAbacPdpKlient.harTilgangTilSak(
                     område,
                     action,
@@ -120,8 +119,13 @@ class PepClient(
             }
 
             Områder.UNGDOMSPROGRAMYTELSEN -> {
-                // UPY skal ikke sees av noen saksbehandlere. For øyeblikket brukes det bare til statistikkrapportering
-                return false
+                val saksnummer = oppgave.hent(UngdomsprogramytelsenFelter.Sak.SAKSNUMMER)
+                return !saksnummer.isNullOrBlank() && sifAbacPdpKlient.harTilgangTilSak(
+                    område,
+                    action,
+                    SaksnummerDto(saksnummer),
+                    idToken
+                )
             }
         }
     }
@@ -176,7 +180,7 @@ class PepClient(
                 }
             }
 
-            Områder.AKTIVITETSPENGER -> {
+            Områder.AKTIVITETSPENGER, Områder.UNGDOMSPROGRAMYTELSEN -> {
                 val saksnummer = oppgave.hent(AktivitetspengerFelter.Sak.SAKSNUMMER)
                 return !saksnummer.isNullOrBlank() && sifAbacPdpKlient.harTilgangTilSak(
                     område,
@@ -188,8 +192,14 @@ class PepClient(
             }
 
             Områder.UNGDOMSPROGRAMYTELSEN -> {
-                // UPY skal ikke sees av noen saksbehandlere. For øyeblikket brukes det bare til statistikkrapportering
-                return false
+                val saksnummer = oppgave.hent(UngdomsprogramytelsenFelter.Sak.SAKSNUMMER)
+                return !saksnummer.isNullOrBlank() && sifAbacPdpKlient.harTilgangTilSak(
+                    område,
+                    action,
+                    SaksnummerDto(saksnummer),
+                    ident,
+                    azureGraphService.hentGrupperForSaksbehandler(ident)
+                )
             }
         }
     }

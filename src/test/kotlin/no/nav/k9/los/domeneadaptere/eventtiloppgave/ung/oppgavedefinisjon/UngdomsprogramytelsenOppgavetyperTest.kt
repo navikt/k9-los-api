@@ -15,6 +15,7 @@ class UngdomsprogramytelsenOppgavetyperTest {
             mapOf(
                 UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.kode to "$frontendUrl/fagsak/{saksnummer}/",
                 UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode to "$frontendUrl/fagsak/{saksnummer}/",
+                UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode to "$frontendUrl/fagsak/{saksnummer}/",
             )
         )
     }
