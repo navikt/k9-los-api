@@ -354,11 +354,7 @@ fun Route.K9ForvaltningApis() {
         requestContextService.withRequestContext(call) {
             if (pepClient.kanLeggeUtDriftsmelding()) {
                 val fagsystem = Fagsystem.fraParameter(call.parameters["fagsystem"]!!)
-                val avstemmingsrapport = avstemmingsTjeneste.avstem(
-                    fagsystem,
-                    coroutineContext.idToken(),
-                    pepClient.harTilgangTilKode6(),
-                )
+                val avstemmingsrapport = avstemmingsTjeneste.avstem(fagsystem, coroutineContext.idToken())
                 call.respond(objectMapper.writeValueAsString(avstemmingsrapport))
             } else {
                 call.respond(HttpStatusCode.Forbidden)
