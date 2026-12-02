@@ -2,16 +2,16 @@ package no.nav.k9.los.ko.db
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import kotliquery.*
+import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import no.nav.k9.los.ko.dto.OppgaveKo
+import no.nav.k9.los.kodeverk.PersonBeskyttelseType
+import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
-import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
-import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
-import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
-import no.nav.k9.los.oppgaveuthenting.query.mapping.Personbeskyttelsefilter
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import javax.sql.DataSource
@@ -107,7 +107,11 @@ class OppgaveKoRepository(
         ) ?: throw IllegalStateException("Feil ved henting av oppgavekø: $oppgaveKoId")
     }
 
-    private fun Row.tilOppgaveKo(objectMapper: ObjectMapper, medSaksbehandlere: Boolean = true, tx: TransactionalSession): OppgaveKo {
+    private fun Row.tilOppgaveKo(
+        objectMapper: ObjectMapper,
+        medSaksbehandlere: Boolean = true,
+        tx: TransactionalSession
+    ): OppgaveKo {
         return OppgaveKo(
             id = long("id"),
             versjon = long("versjon"),
@@ -130,11 +134,24 @@ class OppgaveKoRepository(
     }
 
     fun leggTil(tx: TransactionalSession, tittel: String, skjermet: Boolean, område: Områder): OppgaveKo {
-        val personbeskyttelse = Personbeskyttelsefilter.standard(kode6 = skjermet)
+        val personbeskyttelse = FeltverdiOppgavefilter(
+            område = null,
+            kode = "personbeskyttelse",
+            operator = if (skjermet) EksternFeltverdiOperator.IN else EksternFeltverdiOperator.NOT_IN,
+            verdi = if (skjermet) listOf(PersonBeskyttelseType.KODE6.kode) else listOf(
+                PersonBeskyttelseType.KODE7.kode,
+                PersonBeskyttelseType.EGEN_ANSATT.kode
+            ),
+        )
         val oppgaveQuery = when (område) {
             Områder.K9 -> OppgaveQuery(
                 filtere = listOf(
-                    FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.IN, listOf(Oppgavestatus.AAPEN.kode)),
+                    FeltverdiOppgavefilter(
+                        null,
+                        "oppgavestatus",
+                        EksternFeltverdiOperator.IN,
+                        listOf(Oppgavestatus.AAPEN.kode)
+                    ),
                     personbeskyttelse,
                     FeltverdiOppgavefilter(Områder.K9, "ytelsestype", EksternFeltverdiOperator.IN, listOf()),
                     FeltverdiOppgavefilter(Områder.K9, "liggerHosBeslutter", EksternFeltverdiOperator.IN, listOf()),
@@ -143,14 +160,21 @@ class OppgaveKoRepository(
                     EnkelOrderFelt(Områder.K9, "mottattDato", true)
                 )
             )
+
             Områder.AKTIVITETSPENGER -> OppgaveQuery(
                 filtere = listOf(
-                    FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.IN, listOf(Oppgavestatus.AAPEN.kode)),
+                    FeltverdiOppgavefilter(
+                        null,
+                        "oppgavestatus",
+                        EksternFeltverdiOperator.IN,
+                        listOf(Oppgavestatus.AAPEN.kode)
+                    ),
                     personbeskyttelse,
                 ),
                 order = listOf(
                 )
             )
+
             Områder.UNGDOMSPROGRAMYTELSEN -> throw IllegalArgumentException("Kan ikke opprette kø for område ${område.eksternId}")
         }
         val oppgaveKoId = tx.updateAndReturnGeneratedKey(
@@ -275,22 +299,26 @@ class OppgaveKoRepository(
     fun fjernSaksbehandlerFraOmråde(tx: TransactionalSession, saksbehandlerId: Long, område: Områder) {
         // Lås og versjoner køene før medlemskap endres, slik at samtidige køendringer ikke gjeninnfører brukeren.
         val parametre = mapOf("saksbehandlerId" to saksbehandlerId, "omrade" to område.eksternId)
-        tx.run(queryOf(
-            """
+        tx.run(
+            queryOf(
+                """
             update oppgaveko_v3 ko set versjon = versjon + 1, endret_tidspunkt = localtimestamp
             from omrade o
             where o.id = ko.omrade_id and o.ekstern_id = :omrade
               and exists (select 1 from oppgaveko_saksbehandler os
                           where os.oppgaveko_v3_id = ko.id and os.saksbehandler_id = :saksbehandlerId)
             """.trimIndent(), parametre
-        ).asUpdate)
-        tx.run(queryOf(
-            """
+            ).asUpdate
+        )
+        tx.run(
+            queryOf(
+                """
             delete from oppgaveko_saksbehandler os using oppgaveko_v3 ko, omrade o
             where os.oppgaveko_v3_id = ko.id and ko.omrade_id = o.id
               and o.ekstern_id = :omrade and os.saksbehandler_id = :saksbehandlerId
             """.trimIndent(), parametre
-        ).asUpdate)
+            ).asUpdate
+        )
     }
 
     private fun hentKoSaksbehandlere(tx: TransactionalSession, oppgavekoV3Id: Long): List<String> {
