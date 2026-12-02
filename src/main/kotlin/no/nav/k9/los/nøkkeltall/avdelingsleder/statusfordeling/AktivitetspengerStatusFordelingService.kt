@@ -4,7 +4,6 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypen
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.oppgavedefinisjon.AktivitetspengerFelter
 import no.nav.k9.los.infrastruktur.utils.Cache
 import no.nav.k9.los.infrastruktur.utils.CacheObject
-import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.nøkkeltall.KodeOgNavn
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
@@ -43,10 +42,6 @@ class AktivitetspengerStatusFordelingService(
 
     private fun hentFraDatabase(kode6: Boolean): StatusFordelingResponse {
         val tilgang = QueryTilgang.fraBoolean(kode6)
-        val personbeskyttelse = FeltverdiOppgavefilter(
-            null, "personbeskyttelse", EksternFeltverdiOperator.EQUALS,
-            listOf(if (kode6) PersonBeskyttelseType.KODE6.kode else PersonBeskyttelseType.UTEN_KODE6.kode),
-        )
         val del1 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1.kode
         val del2 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode
         fun oppgavetype(kode: String) = FeltverdiOppgavefilter(null, "oppgavetype", EksternFeltverdiOperator.IN, listOf(kode))
@@ -55,15 +50,15 @@ class AktivitetspengerStatusFordelingService(
             EksternFeltverdiOperator.IN, typer.map { it.kode },
         )
         val tall = listOf(
-            byggStatuskort(KodeOgNavn("BEHANDLINGER", "Behandlinger"), tilgang, personbeskyttelse),
-            byggStatuskort(KodeOgNavn("NAVKONTOR", "Nav-kontor"), tilgang, personbeskyttelse, oppgavetype(del1)),
-            byggStatuskort(KodeOgNavn("NAVFORVALTNING", "Nav-forvaltning"), tilgang, personbeskyttelse, oppgavetype(del2)),
+            byggStatuskort(KodeOgNavn("BEHANDLINGER", "Behandlinger"), tilgang),
+            byggStatuskort(KodeOgNavn("NAVKONTOR", "Nav-kontor"), tilgang, oppgavetype(del1)),
+            byggStatuskort(KodeOgNavn("NAVFORVALTNING", "Nav-forvaltning"), tilgang, oppgavetype(del2)),
             byggStatuskort(
-                KodeOgNavn("KLAGE", "Klager"), tilgang, personbeskyttelse,
+                KodeOgNavn("KLAGE", "Klager"), tilgang,
                 behandlingstyper(BehandlingType.KLAGE, BehandlingType.ANKE),
             ),
             byggStatuskort(
-                KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"), tilgang, personbeskyttelse,
+                KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"), tilgang,
                 behandlingstyper(BehandlingType.TILBAKEKREVING, BehandlingType.REVURDERING_TILBAKEKREVING),
             ),
         ).filter { it.bunnlinje.verdi > 0 }
@@ -75,20 +70,20 @@ class AktivitetspengerStatusFordelingService(
     private fun byggStatuskort(
         tittel: KodeOgNavn,
         tilgang: QueryTilgang,
-        personbeskyttelse: FeltverdiOppgavefilter,
         vararg gruppefiltre: FeltverdiOppgavefilter,
     ): StatuskortDto {
-        val grunnfiltre = listOf(personbeskyttelse) + gruppefiltre
+        val grunnfiltre = gruppefiltre.toList()
         val aktiveStatuser = FeltverdiOppgavefilter(
             null, "oppgavestatus", EksternFeltverdiOperator.IN,
             listOf(Oppgavestatus.AAPEN.kode, Oppgavestatus.VENTER.kode, Oppgavestatus.UAVKLART.kode),
         )
+        val totalfiltre = grunnfiltre + aktiveStatuser
         val resultat = queryService.query(
             QueryRequest(
                 tilgang,
                 Områder.AKTIVITETSPENGER,
                 OppgaveQuery(
-                    filtere = gruppefiltre.toList() + aktiveStatuser,
+                    filtere = totalfiltre,
                     select = listOf(
                         EnkelSelectFelt(null, "oppgavestatus"),
                         AggregertSelectFelt(Aggregeringsfunksjon.ANTALL),
@@ -119,7 +114,7 @@ class AktivitetspengerStatusFordelingService(
                 statuslinje("venter", Oppgavestatus.VENTER),
                 statuslinje("uavklart", Oppgavestatus.UAVKLART),
             ),
-            bunnlinje = StatuslinjeDto("totalt", antallPerStatus.values.sum(), OppgaveQuery(grunnfiltre + aktiveStatuser)),
+            bunnlinje = StatuslinjeDto("totalt", antallPerStatus.values.sum(), OppgaveQuery(totalfiltre)),
         )
     }
 }

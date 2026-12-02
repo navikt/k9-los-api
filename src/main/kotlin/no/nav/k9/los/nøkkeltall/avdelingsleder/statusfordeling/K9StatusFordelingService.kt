@@ -4,7 +4,6 @@ import no.nav.k9.klage.kodeverk.behandling.aksjonspunkt.Venteårsak
 import no.nav.k9.los.infrastruktur.utils.Cache
 import no.nav.k9.los.infrastruktur.utils.CacheObject
 import no.nav.k9.los.kodeverk.BehandlingType
-import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
@@ -53,16 +52,6 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
     }
 
     private companion object {
-        val kunKode6 = FeltverdiOppgavefilter(
-            null, "personbeskyttelse", EksternFeltverdiOperator.EQUALS,
-            listOf(PersonBeskyttelseType.KODE6.kode)
-        )
-
-        val ikkeKode6 = FeltverdiOppgavefilter(
-            null, "personbeskyttelse", EksternFeltverdiOperator.EQUALS,
-            listOf(PersonBeskyttelseType.UTEN_KODE6.kode)
-        )
-
         val åpenVenterUavklart = FeltverdiOppgavefilter(
             område = null, kode = "oppgavestatus", operator = EksternFeltverdiOperator.IN,
             verdi = listOf(Oppgavestatus.AAPEN.kode, Oppgavestatus.VENTER.kode, Oppgavestatus.UAVKLART.kode)
@@ -98,13 +87,11 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
     }
 
     /**
-     * Bygger et statuskort fra grupperte antall. Kildiespørringer bevares per linje
-     * slik at frontend kan drille ned.
+     * Bygger et statuskort fra grupperte antall og legger ved kriteriene for hver linje.
      */
     private fun byggStatuskort(
         gruppe: StatusGruppe,
         tilgang: QueryTilgang,
-        personbeskyttelse: Oppgavefilter,
         vararg gruppefiltre: Oppgavefilter
     ): StatuskortDto {
         val statusAntall = antallPerStatus(tilgang, *gruppefiltre)
@@ -116,7 +103,7 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
 
         val alleFiltre = gruppefiltre.toList()
         fun kildeQuery(vararg ekstraFiltre: Oppgavefilter) =
-            OppgaveQuery((listOf(personbeskyttelse) + alleFiltre + ekstraFiltre.toList()))
+            OppgaveQuery(alleFiltre + ekstraFiltre.toList())
 
         val åpenFilter = FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.EQUALS, listOf(Oppgavestatus.AAPEN.kode))
         val venterFilter = FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.EQUALS, listOf(Oppgavestatus.VENTER.kode))
@@ -137,7 +124,7 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
      * KLAGE har ekstra dimensjon: venter-Kabal vs venter-annet.
      * Kjører en ekstra GROUP BY på aktivÅrsak for venter-oppgavene.
      */
-    private fun byggKlageStatuskort(tilgang: QueryTilgang, personbeskyttelse: Oppgavefilter): StatuskortDto {
+    private fun byggKlageStatuskort(tilgang: QueryTilgang): StatuskortDto {
         val statusAntall = antallPerStatus(tilgang, klage)
 
         val åpne = statusAntall[Oppgavestatus.AAPEN.kode] ?: 0L
@@ -157,7 +144,7 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
         val venterAnnet = (statusAntall[Oppgavestatus.VENTER.kode] ?: 0L) - venterKabal
 
         fun kildeQuery(vararg ekstraFiltre: Oppgavefilter) =
-            OppgaveQuery(listOf(personbeskyttelse, klage) + ekstraFiltre.toList())
+            OppgaveQuery(listOf(klage) + ekstraFiltre.toList())
 
         val åpenFilter = FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.EQUALS, listOf(Oppgavestatus.AAPEN.kode))
         val venterFilter = FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.EQUALS, listOf(Oppgavestatus.VENTER.kode))
@@ -179,15 +166,14 @@ class K9StatusFordelingService(val queryService: OppgaveQueryService) : StatusFo
 
     private fun hentFraDatabase(kode6: Boolean): List<StatuskortDto> {
         val tilgang = QueryTilgang.fraBoolean(kode6)
-        val personbeskyttelse = if (kode6) kunKode6 else ikkeKode6
         val tall = StatusGruppe.entries.map { gruppe ->
             when (gruppe) {
-                StatusGruppe.BEHANDLINGER -> byggStatuskort(gruppe, tilgang, personbeskyttelse, ikkePunsj)
-                StatusGruppe.FØRSTEGANG -> byggStatuskort(gruppe, tilgang, personbeskyttelse, førstegang)
-                StatusGruppe.REVURDERING -> byggStatuskort(gruppe, tilgang, personbeskyttelse, revurdering)
-                StatusGruppe.FEILUTBETALING -> byggStatuskort(gruppe, tilgang, personbeskyttelse, feilutbetaling)
-                StatusGruppe.KLAGE -> byggKlageStatuskort(tilgang, personbeskyttelse)
-                StatusGruppe.PUNSJ -> byggStatuskort(gruppe, tilgang, personbeskyttelse, punsj)
+                StatusGruppe.BEHANDLINGER -> byggStatuskort(gruppe, tilgang, ikkePunsj)
+                StatusGruppe.FØRSTEGANG -> byggStatuskort(gruppe, tilgang, førstegang)
+                StatusGruppe.REVURDERING -> byggStatuskort(gruppe, tilgang, revurdering)
+                StatusGruppe.FEILUTBETALING -> byggStatuskort(gruppe, tilgang, feilutbetaling)
+                StatusGruppe.KLAGE -> byggKlageStatuskort(tilgang)
+                StatusGruppe.PUNSJ -> byggStatuskort(gruppe, tilgang, punsj)
             }
         }
 

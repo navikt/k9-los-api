@@ -6,7 +6,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypenavn
-import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.AktivitetspengerStatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.K9StatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.StatusFordelingService
@@ -63,12 +62,10 @@ class StatusFordelingServiceTest {
 
         kort.forEachIndexed { indeks, statuskort ->
             val forespørsel = forespørsler[indeks].oppgaveQuery
-            assertEquals(forespørsel.filtere, statuskort.bunnlinje.kildespørring.filtere.filterNot {
-                it is FeltverdiOppgavefilter && it.kode == "personbeskyttelse"
-            })
+            assertEquals(forespørsel.filtere, statuskort.bunnlinje.kildespørring.filtere)
             (listOf(statuskort.topplinje, statuskort.bunnlinje) + statuskort.linjer).forEach { linje ->
                 assertEquals(forespørsel.filterOrNull("oppgavetype"), linje.kildespørring.filterOrNull("oppgavetype"))
-                assertEquals(listOf(PersonBeskyttelseType.UTEN_KODE6.kode), linje.kildespørring.filter("personbeskyttelse").verdi)
+                assertTrue(linje.kildespørring.filtere.none { it is FeltverdiOppgavefilter && it.kode == "personbeskyttelse" })
                 assertTrue(linje.kildespørring.select.isEmpty())
             }
             assertEquals(EksternFeltverdiOperator.EQUALS, statuskort.topplinje.kildespørring.filter("oppgavestatus").operator)
@@ -134,6 +131,9 @@ class StatusFordelingServiceTest {
         assertTrue(kort.all { it.bunnlinje.verdi == 6L })
         assertEquals(listOf("venter Kabal", "venter annet", "uavklart"), kort[4].linjer.map { it.visningsnavn })
         assertEquals(listOf(2L, 1L, 1L), kort[4].linjer.map { it.verdi })
+        assertTrue(kort.flatMap { listOf(it.topplinje, it.bunnlinje) + it.linjer }.all { linje ->
+            linje.kildespørring.filtere.none { it is FeltverdiOppgavefilter && it.kode == "personbeskyttelse" }
+        })
     }
 
     private fun OppgaveQuery.filter(kode: String) = filtere.filterIsInstance<FeltverdiOppgavefilter>().single { it.kode == kode }

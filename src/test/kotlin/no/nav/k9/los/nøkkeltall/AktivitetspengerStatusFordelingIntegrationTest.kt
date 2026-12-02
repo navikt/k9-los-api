@@ -30,7 +30,7 @@ import kotlin.test.assertEquals
 
 class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationTest() {
     @Test
-    fun `statusfordeling og neddrilling avgrenser område del status og personbeskyttelse`() {
+    fun `statusfordeling og kildespørringer avgrenser område del status og kode 6-tilgang`() {
         get<AvpOmrådesetup>().setup()
         get<no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup>().setup()
         val del1 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1.kode
@@ -60,6 +60,9 @@ class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationT
         val kode6Kort = service.hentVerdi(Områder.AKTIVITETSPENGER, kode6 = true).tall
         assertEquals(listOf("BEHANDLINGER", "NAVFORVALTNING"), kode6Kort.map { it.tittel.kode })
         assertEquals(listOf(1L, 1L), kode6Kort.map { it.bunnlinje.verdi })
+        assertEquals(1L, get<OppgaveQueryService>().queryForAntall(
+            QueryRequest(QueryTilgang.KUN_KODE6, Områder.AKTIVITETSPENGER, kode6Kort.last().bunnlinje.kildespørring),
+        ))
     }
 
     @Test
