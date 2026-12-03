@@ -180,7 +180,7 @@ class PepClient(
                 }
             }
 
-            Områder.AKTIVITETSPENGER, Områder.UNGDOMSPROGRAMYTELSEN -> {
+            Områder.AKTIVITETSPENGER -> {
                 val saksnummer = oppgave.hent(AktivitetspengerFelter.Sak.SAKSNUMMER)
                 return !saksnummer.isNullOrBlank() && sifAbacPdpKlient.harTilgangTilSak(
                     område,
