@@ -114,7 +114,7 @@ class UngTilbakeEventTilOppgaveMapperTest {
             )
         }
         AktivitetspengerOppgavetyper.tilDto("https://example.test")
-        UngdomsprogramytelsenOppgavetyper.tilDto()
+        UngdomsprogramytelsenOppgavetyper.tilDto("https://example.test")
     }
 
     @Test

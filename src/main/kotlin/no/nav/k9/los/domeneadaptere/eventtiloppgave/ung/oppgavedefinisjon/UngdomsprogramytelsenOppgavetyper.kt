@@ -42,10 +42,9 @@ object UngdomsprogramytelsenOppgavetyper : Oppgavetypekatalog(Ungdomsprogramytel
         valgfri(Saksbehandling.HELAUTOMATISK)
     }
 
-    /**
-     * UPY-oppgaver skal ikke vises for saksbehandlere, og har derfor ingen oppgavebehandlings-URL.
-     */
-    val ORDINÆR = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.kode, behandlingsUrl = null) {
+    private fun fagsakUrl(frontendUrl: String) = "$frontendUrl/fagsak/{${Sak.SAKSNUMMER.id}}/"
+
+    val ORDINÆR = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.kode, ::fagsakUrl) {
         inkluder(fellesfelter)
         valgfri(Aksjonspunkt.LOSBART)
         valgfri(Aksjonspunkt.FREMTIDIG)
@@ -58,7 +57,7 @@ object UngdomsprogramytelsenOppgavetyper : Oppgavetypekatalog(Ungdomsprogramytel
         valgfri(Ventetid.AKTIV_FRIST)
     }
 
-    val KLAGE = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode, behandlingsUrl = null) {
+    val KLAGE = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode, ::fagsakUrl) {
         inkluder(fellesfelter)
         valgfri(Aksjonspunkt.LOSBART)
         valgfri(Aksjonspunkt.FREMTIDIG)
@@ -71,7 +70,7 @@ object UngdomsprogramytelsenOppgavetyper : Oppgavetypekatalog(Ungdomsprogramytel
         valgfri(Ventetid.AKTIV_FRIST)
     }
 
-    val TILBAKE = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode, behandlingsUrl = null) {
+    val TILBAKE = Oppgavetypedefinisjon(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode, behandlingsUrl = ::fagsakUrl) {
         inkluder(fellesfelter)
         valgfri(UngdomsprogramytelsenFelter.Tilbake.FORSTE_FEILUTBETALING)
         valgfri(UngdomsprogramytelsenFelter.Tilbake.FEILUTBETALT_BELOP)
