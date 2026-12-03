@@ -48,10 +48,11 @@ class SensitiveFieldCensorTest {
 
     @Test
     fun `censors nullable annotated properties`() {
-        val behandling = K9Behandling(
+        val behandling = AvpBehandling(
             behandlingId = "behandling-1",
+            søkersAktørId = Aktør(123L, "Søker", "Søker"),
             beslutter = null,
-            saksbehandler = "Z123",
+            saksbehandler = null,
             ansvarligEnhetKode = "1234",
         )
 
@@ -59,6 +60,25 @@ class SensitiveFieldCensorTest {
 
         assertEquals("SKJERMET", censored.beslutter)
         assertEquals("SKJERMET", censored.saksbehandler)
+        assertEquals("2103", censored.ansvarligEnhetKode)
+        assertEquals("behandling-1", censored.behandlingId)
+    }
+
+    @Test
+    fun `preserves unannotated K9 properties and censors responsible unit`() {
+        val behandling = K9Behandling(
+            behandlingId = "behandling-1",
+            beslutter = "Z456",
+            saksbehandler = "Z123",
+            behandlingOpprettetAv = "Z789",
+            ansvarligEnhetKode = "1234",
+        )
+
+        val censored = SensitiveFieldCensor.censor(behandling)
+
+        assertEquals("Z456", censored.beslutter)
+        assertEquals("Z123", censored.saksbehandler)
+        assertEquals("Z789", censored.behandlingOpprettetAv)
         assertEquals("2103", censored.ansvarligEnhetKode)
         assertEquals("behandling-1", censored.behandlingId)
     }
