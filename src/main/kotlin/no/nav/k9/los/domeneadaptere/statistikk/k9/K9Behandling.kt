@@ -30,15 +30,12 @@ data class K9Behandling(
     val resultatBeskrivelse: String? = null,
     val resultatBegrunnelseBeskrivelse: String? = null,
     val utenlandstilsnittBeskrivelse: String? = null,
-    @field:SensitiveField
     val beslutter: String? = null,
-    @field:SensitiveField
     val saksbehandler: String? = null,
-    @field:SensitiveField
     val behandlingOpprettetAv: String? = null,
     val behandlingOpprettetType: String? = null,
     val behandlingOpprettetTypeBeskrivelse: String? = null,
-    @field:SensitiveField
+    @field:SensitiveField("2103")
     val ansvarligEnhetKode: String? = null,
     val ansvarligEnhetType: String? = null,
     val datoForUttak: LocalDate? = null,

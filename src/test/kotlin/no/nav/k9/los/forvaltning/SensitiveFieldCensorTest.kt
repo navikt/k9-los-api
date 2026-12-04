@@ -23,10 +23,10 @@ class SensitiveFieldCensorTest {
 
         val censored = SensitiveFieldCensor.censor(behandling)
 
-        assertEquals(Aktør(-5L, "-5", "-5"), censored.søkersAktørId)
-        assertEquals("-5", censored.beslutter)
-        assertEquals("-5", censored.saksbehandler)
-        assertEquals("-5", censored.ansvarligEnhetKode)
+        assertEquals(Aktør(-5L, "SKJERMET", "SKJERMET"), censored.søkersAktørId)
+        assertEquals("SKJERMET", censored.beslutter)
+        assertEquals("SKJERMET", censored.saksbehandler)
+        assertEquals("2103", censored.ansvarligEnhetKode)
         assertEquals("sak-1", censored.saksnummer)
         assertEquals("behandling-1", censored.behandlingId)
     }
@@ -42,24 +42,44 @@ class SensitiveFieldCensorTest {
         val censored = SensitiveFieldCensor.censor(sak)
 
         assertEquals(-5L, censored.aktorId)
-        assertEquals(listOf(Aktør(-5L, "-5", "-5")), censored.aktorer)
+        assertEquals(listOf(Aktør(-5L, "SKJERMET", "SKJERMET")), censored.aktorer)
         assertEquals("sak-1", censored.saksnummer)
     }
 
     @Test
     fun `censors nullable annotated properties`() {
-        val behandling = K9Behandling(
+        val behandling = AvpBehandling(
             behandlingId = "behandling-1",
+            søkersAktørId = Aktør(123L, "Søker", "Søker"),
             beslutter = null,
-            saksbehandler = "Z123",
+            saksbehandler = null,
             ansvarligEnhetKode = "1234",
         )
 
         val censored = SensitiveFieldCensor.censor(behandling)
 
-        assertEquals("-5", censored.beslutter)
-        assertEquals("-5", censored.saksbehandler)
-        assertEquals("-5", censored.ansvarligEnhetKode)
+        assertEquals("SKJERMET", censored.beslutter)
+        assertEquals("SKJERMET", censored.saksbehandler)
+        assertEquals("2103", censored.ansvarligEnhetKode)
+        assertEquals("behandling-1", censored.behandlingId)
+    }
+
+    @Test
+    fun `preserves unannotated K9 properties and censors responsible unit`() {
+        val behandling = K9Behandling(
+            behandlingId = "behandling-1",
+            beslutter = "Z456",
+            saksbehandler = "Z123",
+            behandlingOpprettetAv = "Z789",
+            ansvarligEnhetKode = "1234",
+        )
+
+        val censored = SensitiveFieldCensor.censor(behandling)
+
+        assertEquals("Z456", censored.beslutter)
+        assertEquals("Z123", censored.saksbehandler)
+        assertEquals("Z789", censored.behandlingOpprettetAv)
+        assertEquals("2103", censored.ansvarligEnhetKode)
         assertEquals("behandling-1", censored.behandlingId)
     }
 }
