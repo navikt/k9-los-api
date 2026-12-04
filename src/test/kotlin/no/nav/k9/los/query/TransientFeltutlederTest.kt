@@ -62,8 +62,8 @@ class TransientFeltutlederTest : AbstractK9LosIntegrationTest() {
             )
         )
 
-        val result = queryForOppgave(QueryRequest(Områder.K9, oppgaveQueryUtenStatusfilter))
-        val resultMedStatusfilter = queryForOppgave(QueryRequest(Områder.K9, oppgaveQueryMedStatusfilter))
+        val result = queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQueryUtenStatusfilter))
+        val resultMedStatusfilter = queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQueryMedStatusfilter))
         assertThat(result.size).isEqualTo(1)
         assertThat(resultMedStatusfilter.size).isEqualTo(1)
 
@@ -90,7 +90,7 @@ class TransientFeltutlederTest : AbstractK9LosIntegrationTest() {
             )
         )
 
-        val result = queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery))
+        val result = queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery))
         assertThat(result.size).isEqualTo(2)
 
         val oppgave = hentOppgave(result[0])
@@ -115,7 +115,7 @@ class TransientFeltutlederTest : AbstractK9LosIntegrationTest() {
             )
         )
 
-        val result = queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery))
+        val result = queryForOppgave(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery))
         assertThat(result.size).isEqualTo(2)
 
         val oppgave = hentOppgave(result[0])
@@ -141,7 +141,7 @@ class TransientFeltutlederTest : AbstractK9LosIntegrationTest() {
         )
 
         val resultat = transactionalManager.transaction { tx ->
-            oppgaveQueryRepository.query(tx, QueryRequest(Områder.K9, oppgaveQuery), LocalDateTime.now())
+            oppgaveQueryRepository.query(tx, QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery), LocalDateTime.now())
         }
 
         assertThat(resultat.size).isEqualTo(2)

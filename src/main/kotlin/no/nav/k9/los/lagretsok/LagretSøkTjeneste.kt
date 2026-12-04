@@ -3,6 +3,7 @@ package no.nav.k9.los.lagretsok
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.saksbehandleradmin.Saksbehandler
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 
@@ -20,9 +21,9 @@ class LagretSøkTjeneste(
         return lagretSøkRepository.hentAlle(område, saksbehandler)
     }
 
-    fun hentAntall(område: Områder, navIdent: String, lagretSøkId: Long): Long? {
+    fun hentAntall(område: Områder, navIdent: String, lagretSøkId: Long, kode6: Boolean): Long? {
         val lagretSøk = lagretSøkRepository.hent(område, navIdent, lagretSøkId) ?: return null
-        return oppgaveQueryService.queryForAntall(QueryRequest(område, lagretSøk.query))
+        return oppgaveQueryService.queryForAntall(QueryRequest(QueryTilgang.fraBoolean(kode6), område, lagretSøk.query))
     }
 
     fun nytt(område: Områder, navIdent: String, kode6: Boolean, nyttLagretSøk: NyttLagretSøkRequest): Long {

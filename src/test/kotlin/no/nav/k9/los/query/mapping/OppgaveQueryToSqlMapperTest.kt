@@ -9,6 +9,7 @@ import no.nav.k9.los.felter
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.CombineOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -17,6 +18,20 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class OppgaveQueryToSqlMapperTest {
+
+    @Test
+    fun `tilgangsvilkår og synlig personbeskyttelse bruker hver sin join`() {
+        val filter = FeltverdiOppgavefilter(
+            null, "personbeskyttelse", EksternFeltverdiOperator.NOT_IN, listOf("KODE7", "EGEN_ANSATT"),
+        )
+        val request = QueryRequest(QueryTilgang.UTEN_KODE6, Områder.K9, OppgaveQuery(listOf(filter)))
+        val sql = OppgaveQueryToSqlMapper.toSql(request, felter, LocalDateTime.now()).getQuery()
+
+        assertThat(Regex("JOIN oppgave_pep_cache").findAll(sql).toList()).hasSize(2)
+        assertThat(sql).contains(
+            "AND opc_tilgang.kode6 IS FALSE AND NOT (opc.kode7 IS TRUE OR opc.egen_ansatt IS TRUE)"
+        )
+    }
 
     @Test
     fun `finner riktige oppgavestatuser, for å utlede oppgave- og oppgavefeltverditabeller`() {
@@ -43,7 +58,7 @@ class OppgaveQueryToSqlMapperTest {
         )
 
         val oppgavestatuser = OppgaveQueryToSqlMapper.traverserFiltereOgFinnOppgavestatus(
-            QueryRequest(Områder.K9, oppgaveQuery),
+            QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery),
         )
 
         assertThat(oppgavestatuser).containsOnly(Oppgavestatus.AAPEN, Oppgavestatus.LUKKET)
@@ -67,7 +82,7 @@ class OppgaveQueryToSqlMapperTest {
             )
         )
         val sqlBuilder = OppgaveQueryToSqlMapper.toSql(
-            QueryRequest(Områder.K9, oppgaveQuery),
+            QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery),
             felter,
             LocalDateTime.now()
         )
@@ -95,7 +110,7 @@ class OppgaveQueryToSqlMapperTest {
             )
         )
         val sqlBuilder = OppgaveQueryToSqlMapper.toSql(
-            QueryRequest(Områder.K9, oppgaveQuery),
+            QueryRequest(QueryTilgang.SYSTEM, Områder.K9, oppgaveQuery),
             felter,
             LocalDateTime.now()
         )
