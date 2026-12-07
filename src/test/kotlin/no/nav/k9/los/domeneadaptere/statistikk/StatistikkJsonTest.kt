@@ -14,7 +14,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 
-class nTest {
+class StatistikkJsonTest {
     private val objectMapper = LosObjectMapper.instance
 
     @Test
