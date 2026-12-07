@@ -176,10 +176,10 @@ class StatistikkJsonTest {
 
         val censored = SensitiveFieldCensor.censor(behandling)
 
-        assertEquals(Aktør(-5L, "-5", "-5"), censored.søkersAktørId)
-        assertEquals("-5", censored.beslutter)
-        assertEquals("-5", censored.saksbehandler)
-        assertEquals("-5", censored.ansvarligEnhetKode)
+        assertEquals(Aktør(-5L, "SKJERMET", "SKJERMET"), censored.søkersAktørId)
+        assertEquals("SKJERMET", censored.beslutter)
+        assertEquals("SKJERMET", censored.saksbehandler)
+        assertEquals("2103", censored.ansvarligEnhetKode)
         val expectedJson = """
             {
               "saksnummer": "sak-censor-ung",
@@ -187,8 +187,8 @@ class StatistikkJsonTest {
               "behandlingId": "behandling-censor-ung",
               "søkersAktørId": {
                 "aktorId": -5,
-                "rolle": "-5",
-                "rolleBeskrivelse": "-5"
+                "rolle": "SKJERMET",
+                "rolleBeskrivelse": "SKJERMET"
               },
               "funksjonellTid": null,
               "tekniskTid": null,
@@ -203,9 +203,9 @@ class StatistikkJsonTest {
               "resultatBeskrivelse": null,
               "vedtakId": null,
               "utenlandssak": null,
-              "beslutter": "-5",
-              "saksbehandler": "-5",
-              "ansvarligEnhetKode": "-5",
+              "beslutter": "SKJERMET",
+              "saksbehandler": "SKJERMET",
+              "ansvarligEnhetKode": "2103",
               "totrinnsbehandling": null,
               "helautomatiskBehandlet": null,
               "avsender": null,
