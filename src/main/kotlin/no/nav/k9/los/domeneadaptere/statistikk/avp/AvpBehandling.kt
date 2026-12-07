@@ -13,7 +13,6 @@ data class AvpBehandling(
     val saksnummer: String? = null,
     val ytelseType: String = "AVP",
     val behandlingId: String,
-    @field:SensitiveField
     val søkersAktørId: Aktør,
     val funksjonellTid: OffsetDateTime? = null,
     val tekniskTid: OffsetDateTime? = null,
@@ -28,9 +27,7 @@ data class AvpBehandling(
     val resultatBeskrivelse: String? = null,
     val vedtakId: String? = null,
     val utenlandssak: Boolean? = null,
-    @field:SensitiveField
     val beslutter: String? = null,
-    @field:SensitiveField
     val saksbehandler: String? = null,
     @field:SensitiveField("2103")
     val ansvarligEnhetKode: String,
