@@ -51,7 +51,9 @@ fun Route.OppgaveQueryApis() {
     get("/felter") {
         requestContextService.withRequestContext(call) {
             if (pepClient.harBasisTilgang()) {
-                call.respond(Oppgavefelter(oppgaveQueryService.hentAlleFelter(coroutineContext.område())))
+                val område = coroutineContext.område()
+                val queryTilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6())
+                call.respond(Oppgavefelter(oppgaveQueryService.hentAlleFelter(område, queryTilgang)))
             } else {
                 call.respond(HttpStatusCode.Forbidden)
             }
