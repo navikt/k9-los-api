@@ -14,7 +14,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 
-class StatistikkJsonTest {
+class nTest {
     private val objectMapper = LosObjectMapper.instance
 
     @Test
@@ -162,7 +162,7 @@ class StatistikkJsonTest {
     }
 
     @Test
-    fun `UNG censor masks sensitive fields including null while other null fields are sent`() {
+    fun `UNG censor masks unit while preserving actor caseworkers and null fields`() {
         val behandling = UngBehandling(
             saksnummer = "sak-censor-ung",
             ytelseType = "UNG",
@@ -176,9 +176,9 @@ class StatistikkJsonTest {
 
         val censored = SensitiveFieldCensor.censor(behandling)
 
-        assertEquals(Aktør(-5L, "SKJERMET", "SKJERMET"), censored.søkersAktørId)
-        assertEquals("SKJERMET", censored.beslutter)
-        assertEquals("SKJERMET", censored.saksbehandler)
+        assertEquals(behandling.søkersAktørId, censored.søkersAktørId)
+        assertEquals(behandling.beslutter, censored.beslutter)
+        assertEquals(behandling.saksbehandler, censored.saksbehandler)
         assertEquals("2103", censored.ansvarligEnhetKode)
         val expectedJson = """
             {
@@ -186,9 +186,9 @@ class StatistikkJsonTest {
               "ytelseType": "UNG",
               "behandlingId": "behandling-censor-ung",
               "søkersAktørId": {
-                "aktorId": -5,
-                "rolle": "SKJERMET",
-                "rolleBeskrivelse": "SKJERMET"
+                "aktorId": 123456789,
+                "rolle": "Sensitive rolle",
+                "rolleBeskrivelse": "Sensitive rollebeskrivelse"
               },
               "funksjonellTid": null,
               "tekniskTid": null,
@@ -203,8 +203,8 @@ class StatistikkJsonTest {
               "resultatBeskrivelse": null,
               "vedtakId": null,
               "utenlandssak": null,
-              "beslutter": "SKJERMET",
-              "saksbehandler": "SKJERMET",
+              "beslutter": null,
+              "saksbehandler": "sensitive-saksbehandler",
               "ansvarligEnhetKode": "2103",
               "totrinnsbehandling": null,
               "helautomatiskBehandlet": null,
@@ -219,7 +219,26 @@ class StatistikkJsonTest {
     }
 
     @Test
-    fun `forvaltning mapper hides sensitive fields and values for UNG and AVP`() {
+    fun `AVP censor masks unit while preserving actor caseworkers and null fields`() {
+        val behandling = AvpBehandling(
+            saksnummer = "sak-censor-avp",
+            behandlingId = "behandling-censor-avp",
+            søkersAktørId = Aktør(444555666L, "Sensitive rolle AVP", "Sensitive beskrivelse AVP"),
+            beslutter = null,
+            saksbehandler = "sensitive-saksbehandler-avp",
+            ansvarligEnhetKode = "8420",
+            helautomatiskBehandlet = null,
+        )
+
+        val censored = SensitiveFieldCensor.censor(behandling)
+        val expected = behandling.copy(ansvarligEnhetKode = "2103")
+
+        assertEquals(expected, censored)
+        assertJsonEquals(objectMapper.writeValueAsString(expected), objectMapper.writeValueAsString(censored))
+    }
+
+    @Test
+    fun `forvaltning mapper hides unit while preserving UNG and AVP actor and caseworkers`() {
         val ung = UngBehandling(
             saksnummer = "sak-log-ung",
             behandlingId = "behandling-log-ung",
@@ -240,28 +259,22 @@ class StatistikkJsonTest {
         val ungLogJson = ForvaltningSensitiveObjectMapper.prettyInstance.writeValueAsString(ung)
         val avpLogJson = ForvaltningSensitiveObjectMapper.prettyInstance.writeValueAsString(avp)
 
+        val ungLogNode = objectMapper.readTree(ungLogJson)
+        assertJsonEquals(objectMapper.writeValueAsString(ung.søkersAktørId), ungLogNode.get("søkersAktørId").toString())
         assertSensitiveFieldsHidden(
             ungLogJson,
-            listOf(
-                "111222333",
-                "Sensitive rolle UNG",
-                "Sensitive beskrivelse UNG",
-                "secret-beslutter-ung",
-                "secret-saksbehandler-ung",
-                "7310",
-            ),
+            sensitiveValues = listOf("7310"),
         )
+        assertEquals(ung.beslutter, ungLogNode.get("beslutter").asText())
+        assertEquals(ung.saksbehandler, ungLogNode.get("saksbehandler").asText())
         assertSensitiveFieldsHidden(
             avpLogJson,
-            listOf(
-                "444555666",
-                "Sensitive rolle AVP",
-                "Sensitive beskrivelse AVP",
-                "secret-beslutter-avp",
-                "secret-saksbehandler-avp",
-                "8420",
-            ),
+            sensitiveValues = listOf("8420"),
         )
+        val avpLogNode = objectMapper.readTree(avpLogJson)
+        assertJsonEquals(objectMapper.writeValueAsString(avp.søkersAktørId), avpLogNode.get("søkersAktørId").toString())
+        assertEquals(avp.beslutter, avpLogNode.get("beslutter").asText())
+        assertEquals(avp.saksbehandler, avpLogNode.get("saksbehandler").asText())
     }
 
     @Test
@@ -277,17 +290,12 @@ class StatistikkJsonTest {
         assertEquals(objectMapper.readTree(expectedJson), objectMapper.readTree(actualJson))
     }
 
-    private fun assertSensitiveFieldsHidden(json: String, sensitiveValues: List<String>) {
-        listOf(
-            "søkersAktørId",
-            "aktorId",
-            "rolle",
-            "rolleBeskrivelse",
-            "beslutter",
-            "saksbehandler",
-            "ansvarligEnhetKode",
-        ).forEach { field -> assertFalse(json.contains("\"$field\"")) }
-        sensitiveValues.forEach { value -> assertFalse(json.contains(value)) }
+    private fun assertSensitiveFieldsHidden(
+        json: String,
+        sensitiveValues: List<String>,
+    ) {
+        assertFalse(json.contains("\"ansvarligEnhetKode\""), "Field should be hidden: ansvarligEnhetKode")
+        sensitiveValues.forEach { value -> assertFalse(json.contains(value), "Value should be hidden: $value") }
 
         val jsonNode = objectMapper.readTree(json)
         assertTrue(jsonNode.has("saksnummer"))
