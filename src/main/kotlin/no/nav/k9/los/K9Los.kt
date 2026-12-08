@@ -54,7 +54,6 @@ import no.nav.k9.los.infrastruktur.abac.SifAbacPdpUtilgjengeligException
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
 import no.nav.k9.los.infrastruktur.db.Appversjonsvakt
 import no.nav.k9.los.infrastruktur.db.DB_AWARE_PARALLELISM
-import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.infrastruktur.db.migrate
 import no.nav.k9.los.infrastruktur.jobbplanlegger.Jobbplanlegger
 import no.nav.k9.los.infrastruktur.jobbplanlegger.PlanlagtJobb
@@ -72,7 +71,6 @@ import no.nav.k9.los.ko.OppgaveKoAvdelingslederApisNy
 import no.nav.k9.los.ko.OppgaveKoSaksbehandlerApisNy
 import no.nav.k9.los.lagretsok.LagretSøkApi
 import no.nav.k9.los.lagretsok.LagretSøkApiNy
-import no.nav.k9.los.oppgaveuthenting.query.db.PersonbeskyttelseFiltermigrering
 import no.nav.k9.los.nøkkeltall.K9NøkkeltallApis
 import no.nav.k9.los.nøkkeltall.AvdelingslederNøkkeltallApis
 import no.nav.k9.los.nøkkeltall.SaksbehandlerNøkkeltallApi
@@ -104,9 +102,7 @@ import org.koin.core.qualifier.named
 import org.koin.ktor.ext.getKoin
 import org.koin.ktor.plugin.Koin
 import java.time.Duration
-import java.time.LocalDateTime
 import java.util.*
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup as AvpOmrådesetup
@@ -411,18 +407,6 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 }
             )
         }
-
-        add(
-            // Engangsjobb, som vil være no–op om den kjøres flere ganger.
-            // Settes opp til å kjøre 10 minutter etter oppstart slik at gammel pod ikke lenger kjører.
-            PlanlagtJobb.KjørPåTidspunkt(
-                navn = "PersonbeskyttelseFiltermigrering",
-                prioritet = 1,
-                kjørTidligst = LocalDateTime.now().plusMinutes(10)
-            ) {
-                PersonbeskyttelseFiltermigrering(koin.get<TransactionalManager>()).kjør()
-            }
-        )
 
         if (configuration.koinProfile.kjørerUtenforNais) {
             add(
