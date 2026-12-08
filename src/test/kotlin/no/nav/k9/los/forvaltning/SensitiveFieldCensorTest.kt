@@ -6,12 +6,13 @@ import no.nav.k9.los.domeneadaptere.statistikk.avp.AvpBehandling
 import no.nav.k9.los.domeneadaptere.statistikk.k9.K9Behandling
 import no.nav.k9.los.domeneadaptere.statistikk.k9.Sak
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class SensitiveFieldCensorTest {
 
     @Test
-    fun `censors only annotated fields and preserves nested actor shape`() {
+    fun `censors only annotated fields and preserves unannotated AVP properties`() {
         val behandling = AvpBehandling(
             behandlingId = "behandling-1",
             søkersAktørId = Aktør(123L, "Søker", "Søker"),
@@ -23,16 +24,16 @@ class SensitiveFieldCensorTest {
 
         val censored = SensitiveFieldCensor.censor(behandling)
 
-        assertEquals(Aktør(-5L, "SKJERMET", "SKJERMET"), censored.søkersAktørId)
-        assertEquals("SKJERMET", censored.beslutter)
-        assertEquals("SKJERMET", censored.saksbehandler)
+        assertEquals(Aktør(123L, "Søker", "Søker"), censored.søkersAktørId)
+        assertEquals("Z123", censored.beslutter)
+        assertEquals("Z456", censored.saksbehandler)
         assertEquals("2103", censored.ansvarligEnhetKode)
         assertEquals("sak-1", censored.saksnummer)
         assertEquals("behandling-1", censored.behandlingId)
     }
 
     @Test
-    fun `censors annotated numeric and nested list fields`() {
+    fun `censors annotated numeric fields and preserves unannotated actor list`() {
         val sak = Sak(
             saksnummer = "sak-1",
             aktorId = 123L,
@@ -42,12 +43,12 @@ class SensitiveFieldCensorTest {
         val censored = SensitiveFieldCensor.censor(sak)
 
         assertEquals(-5L, censored.aktorId)
-        assertEquals(listOf(Aktør(-5L, "SKJERMET", "SKJERMET")), censored.aktorer)
+        assertEquals(listOf(Aktør(123L, "Søker", "Søker")), censored.aktorer)
         assertEquals("sak-1", censored.saksnummer)
     }
 
     @Test
-    fun `censors nullable annotated properties`() {
+    fun `preserves null unannotated properties and censors responsible unit`() {
         val behandling = AvpBehandling(
             behandlingId = "behandling-1",
             søkersAktørId = Aktør(123L, "Søker", "Søker"),
@@ -58,8 +59,8 @@ class SensitiveFieldCensorTest {
 
         val censored = SensitiveFieldCensor.censor(behandling)
 
-        assertEquals("SKJERMET", censored.beslutter)
-        assertEquals("SKJERMET", censored.saksbehandler)
+        assertNull(censored.beslutter)
+        assertNull(censored.saksbehandler)
         assertEquals("2103", censored.ansvarligEnhetKode)
         assertEquals("behandling-1", censored.behandlingId)
     }
