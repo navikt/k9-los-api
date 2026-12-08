@@ -83,8 +83,8 @@ class OppgaveQueryService(
     }
 
     @WithSpan
-    fun hentAlleFelter(område: Områder): List<Oppgavefelt> {
-        return oppgaveQueryRepository.hentAlleFelter(område)
+    fun hentAlleFelter(område: Områder, queryTilgang: QueryTilgang): List<Oppgavefelt> {
+        return oppgaveQueryRepository.hentAlleFelter(område, queryTilgang)
     }
 
     fun validate(request: QueryRequest): Boolean {
