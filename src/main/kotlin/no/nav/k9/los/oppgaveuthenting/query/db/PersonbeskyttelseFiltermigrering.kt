@@ -53,25 +53,14 @@ internal class PersonbeskyttelseFiltermigrering(private val transactionalManager
             }
         }
 
-        fun migrer(query: OppgaveQuery): OppgaveQuery = query.copy(filtere = query.filtere.mapNotNull(::migrer))
-
-        private fun migrer(filter: Oppgavefilter): Oppgavefilter? = when (filter) {
-            is CombineOppgavefilter -> migrerKombinasjon(filter)
-            is FeltverdiOppgavefilter -> migrerFeltverdi(filter)
-        }
-
-        private fun migrerKombinasjon(filter: CombineOppgavefilter): Oppgavefilter? {
-            val migrerteFiltere = filter.filtere.map(::migrer)
-            if (filter.combineOperator == CombineOperator.OR && migrerteFiltere.any { it == null }) {
-                return null
+        fun migrer(query: OppgaveQuery): OppgaveQuery = query.copy(
+            filtere = query.filtere.mapNotNull { filter ->
+                when (filter) {
+                    is FeltverdiOppgavefilter -> migrerFeltverdi(filter)
+                    is CombineOppgavefilter -> filter
+                }
             }
-
-            val resterendeFiltere = migrerteFiltere.filterNotNull()
-            if (filter.combineOperator == CombineOperator.AND && resterendeFiltere.isEmpty()) {
-                return null
-            }
-            return filter.copy(filtere = resterendeFiltere)
-        }
+        )
 
         private fun migrerFeltverdi(filter: FeltverdiOppgavefilter): Oppgavefilter? {
             val kombinert = PersonBeskyttelseType.KODE7_ELLER_EGEN_ANSATT.kode

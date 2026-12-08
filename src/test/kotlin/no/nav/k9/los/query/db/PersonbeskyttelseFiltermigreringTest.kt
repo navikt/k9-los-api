@@ -16,19 +16,18 @@ import org.junit.jupiter.api.Test
 
 class PersonbeskyttelseFiltermigreringTest : AbstractPostgresTest() {
     @Test
-    fun `migrerer nøstede filtre og bevarer resten av spørringen`() {
+    fun `migrerer rotnivå og bevarer nøstede filtre`() {
         val ugradert = FeltverdiOppgavefilter(null, "personbeskyttelse", IN, listOf("UGRADERT"))
         val kombinert = FeltverdiOppgavefilter(null, "personbeskyttelse", EQUALS, listOf("KODE7_ELLER_EGEN_ANSATT"))
         val status = FeltverdiOppgavefilter(null, "oppgavestatus", IN, listOf("AAPEN"))
+        val nøstet = CombineOppgavefilter(CombineOperator.OR, listOf(ugradert, kombinert))
         val gammel = OppgaveQuery(
-            filtere = listOf(CombineOppgavefilter(CombineOperator.OR, listOf(ugradert, kombinert)), status),
+            filtere = listOf(nøstet, ugradert, kombinert, status),
             order = listOf(EnkelOrderFelt(null, "sistEndret", false)),
         )
         val standard = FeltverdiOppgavefilter(null, "personbeskyttelse", NOT_IN, listOf("KODE7", "EGEN_ANSATT"))
         val forventet = gammel.copy(
-            filtere = listOf(
-                CombineOppgavefilter(CombineOperator.OR, listOf(standard, standard.copy(operator = IN))), status,
-            )
+            filtere = listOf(nøstet, standard, standard.copy(operator = IN), status),
         )
 
         val migrert = PersonbeskyttelseFiltermigrering.migrer(gammel)
@@ -46,25 +45,17 @@ class PersonbeskyttelseFiltermigreringTest : AbstractPostgresTest() {
     }
 
     @Test
-    fun `fjerner positive UTEN_KODE6-filtre med korrekt nøsted semantikk`() {
+    fun `fjerner UTEN_KODE6 på rotnivå og bevarer det i kombinasjoner`() {
         val utenKode6 = FeltverdiOppgavefilter(null, "personbeskyttelse", IN, listOf("UTEN_KODE6"))
         val utenKode6MedFlereVerdier =
             FeltverdiOppgavefilter(null, "personbeskyttelse", EQUALS, listOf("UTEN_KODE6", "KODE7"))
         val status = FeltverdiOppgavefilter(null, "oppgavestatus", IN, listOf("AAPEN"))
-        val gammel = OppgaveQuery(
-            listOf(
-                utenKode6MedFlereVerdier,
-                CombineOppgavefilter(CombineOperator.AND, listOf(utenKode6, status)),
-                CombineOppgavefilter(CombineOperator.OR, listOf(status, utenKode6)),
-            )
-        )
+        val kombinasjon = CombineOppgavefilter(CombineOperator.AND, listOf(utenKode6, status))
+        val gammel = OppgaveQuery(listOf(utenKode6MedFlereVerdier, utenKode6, kombinasjon))
 
         val migrert = PersonbeskyttelseFiltermigrering.migrer(gammel)
 
-        assertEquals(
-            OppgaveQuery(listOf(CombineOppgavefilter(CombineOperator.AND, listOf(status)))),
-            migrert,
-        )
+        assertEquals(OppgaveQuery(listOf(kombinasjon)), migrert)
         assertEquals(migrert, PersonbeskyttelseFiltermigrering.migrer(migrert))
     }
 
