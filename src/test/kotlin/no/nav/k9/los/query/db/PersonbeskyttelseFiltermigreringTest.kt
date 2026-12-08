@@ -46,6 +46,39 @@ class PersonbeskyttelseFiltermigreringTest : AbstractPostgresTest() {
     }
 
     @Test
+    fun `fjerner positive UTEN_KODE6-filtre med korrekt nøsted semantikk`() {
+        val utenKode6 = FeltverdiOppgavefilter(null, "personbeskyttelse", IN, listOf("UTEN_KODE6"))
+        val utenKode6MedFlereVerdier =
+            FeltverdiOppgavefilter(null, "personbeskyttelse", EQUALS, listOf("UTEN_KODE6", "KODE7"))
+        val status = FeltverdiOppgavefilter(null, "oppgavestatus", IN, listOf("AAPEN"))
+        val gammel = OppgaveQuery(
+            listOf(
+                utenKode6MedFlereVerdier,
+                CombineOppgavefilter(CombineOperator.AND, listOf(utenKode6, status)),
+                CombineOppgavefilter(CombineOperator.OR, listOf(status, utenKode6)),
+            )
+        )
+
+        val migrert = PersonbeskyttelseFiltermigrering.migrer(gammel)
+
+        assertEquals(
+            OppgaveQuery(listOf(CombineOppgavefilter(CombineOperator.AND, listOf(status)))),
+            migrert,
+        )
+        assertEquals(migrert, PersonbeskyttelseFiltermigrering.migrer(migrert))
+    }
+
+    @Test
+    fun `beholder negative UTEN_KODE6-filtre`() {
+        val negativt = FeltverdiOppgavefilter(null, "personbeskyttelse", NOT_IN, listOf("UTEN_KODE6"))
+
+        assertEquals(
+            OppgaveQuery(listOf(negativt)),
+            PersonbeskyttelseFiltermigrering.migrer(OppgaveQuery(listOf(negativt))),
+        )
+    }
+
+    @Test
     fun `migrerer negativt kombinasjonsvalg med flere verdier`() {
         val gammeltFilter =
             FeltverdiOppgavefilter(null, "personbeskyttelse", NOT_IN, listOf("KODE6", "KODE7_ELLER_EGEN_ANSATT"))
@@ -57,7 +90,7 @@ class PersonbeskyttelseFiltermigreringTest : AbstractPostgresTest() {
     @Test
     fun `gjentatt kjøring endrer ikke allerede migrerte køer og lagrede søk`() {
         val txManager = TransactionalManager(dataSource)
-        val gammeltFilter = FeltverdiOppgavefilter(null, "personbeskyttelse", IN, listOf("UGRADERT"))
+        val gammeltFilter = FeltverdiOppgavefilter(null, "personbeskyttelse", IN, listOf("UTEN_KODE6"))
         val gammelQuery = OppgaveQuery(listOf(gammeltFilter))
         val mapper = LosObjectMapper.instance
         val (køId, søkId) = txManager.transaction { tx ->
@@ -94,7 +127,7 @@ class PersonbeskyttelseFiltermigreringTest : AbstractPostgresTest() {
         jobb.kjør()
         jobb.kjør()
 
-        val forventet = OppgaveQuery(listOf(gammeltFilter.copy(operator = NOT_IN, verdi = listOf("KODE7", "EGEN_ANSATT"))))
+        val forventet = OppgaveQuery(emptyList())
         txManager.transaction { tx ->
             listOf("oppgaveko_v3" to køId, "lagret_sok" to søkId).forEach { (tabell, id) ->
                 val (versjon, query) = tx.run(queryOf("SELECT versjon, query FROM $tabell WHERE id = :id", mapOf("id" to id))
