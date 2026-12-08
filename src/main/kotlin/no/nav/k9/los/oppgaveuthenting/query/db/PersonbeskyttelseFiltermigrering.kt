@@ -34,6 +34,7 @@ internal class PersonbeskyttelseFiltermigrering(private val transactionalManager
             SELECT id, query FROM $tabell
             WHERE cast(query as text) LIKE '%KODE7_ELLER_EGEN_ANSATT%'
                OR cast(query as text) LIKE '%UGRADERT%'
+               OR cast(query as text) LIKE '%UTEN_KODE6%'
             ORDER BY id FOR UPDATE
             """.trimIndent()
             ).map { it.long("id") to it.string("query") }.asList)
@@ -52,17 +53,22 @@ internal class PersonbeskyttelseFiltermigrering(private val transactionalManager
             }
         }
 
-        fun migrer(query: OppgaveQuery): OppgaveQuery = query.copy(filtere = query.filtere.map(::migrer))
+        fun migrer(query: OppgaveQuery): OppgaveQuery = query.copy(
+            filtere = query.filtere.mapNotNull { filter ->
+                when (filter) {
+                    is FeltverdiOppgavefilter -> migrerFeltverdi(filter)
+                    is CombineOppgavefilter -> filter
+                }
+            }
+        )
 
-        private fun migrer(filter: Oppgavefilter): Oppgavefilter = when (filter) {
-            is CombineOppgavefilter -> filter.copy(filtere = filter.filtere.map(::migrer))
-            is FeltverdiOppgavefilter -> migrerFeltverdi(filter)
-        }
-
-        private fun migrerFeltverdi(filter: FeltverdiOppgavefilter): Oppgavefilter {
+        private fun migrerFeltverdi(filter: FeltverdiOppgavefilter): Oppgavefilter? {
             val kombinert = PersonBeskyttelseType.KODE7_ELLER_EGEN_ANSATT.kode
             val ugradert = PersonBeskyttelseType.UGRADERT.kode
-            if (filter.område != null || filter.kode != "personbeskyttelse" || filter.verdi.none { it == kombinert || it == ugradert }) {
+            val utenKode6 = PersonBeskyttelseType.UTEN_KODE6.kode
+            if (filter.område != null || filter.kode != "personbeskyttelse" ||
+                filter.verdi.none { it == kombinert || it == ugradert || it == utenKode6 }
+            ) {
                 return filter
             }
 
@@ -71,6 +77,8 @@ internal class PersonbeskyttelseFiltermigrering(private val transactionalManager
                 EksternFeltverdiOperator.NOT_EQUALS, EksternFeltverdiOperator.NOT_IN -> true
                 else -> error("Kan ikke migrere operator ${filter.operator} for personbeskyttelse")
             }
+            if (!negativ && utenKode6 in filter.verdi) return null
+
             val andreVerdier = filter.verdi.filterNot { it == ugradert }.flatMap { verdi ->
                 if (verdi == kombinert) listOf(
                     PersonBeskyttelseType.KODE7.kode,
