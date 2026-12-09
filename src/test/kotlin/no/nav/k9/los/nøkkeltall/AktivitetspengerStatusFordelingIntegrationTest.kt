@@ -20,6 +20,7 @@ import no.nav.k9.los.oppgavemottak.OppgaveV3Repository
 import no.nav.k9.los.oppgavemottak.OppgaveFeltverdi
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.ung.kodeverk.behandling.BehandlingType
 import org.junit.jupiter.api.Test
 import org.koin.test.get
@@ -29,7 +30,7 @@ import kotlin.test.assertEquals
 
 class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationTest() {
     @Test
-    fun `statusfordeling og neddrilling avgrenser område del status og personbeskyttelse`() {
+    fun `statusfordeling og kildespørringer avgrenser område del status og kode 6-tilgang`() {
         get<AvpOmrådesetup>().setup()
         get<no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup>().setup()
         val del1 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1.kode
@@ -51,7 +52,7 @@ class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationT
             for (linje in listOf(statuskort.topplinje, statuskort.bunnlinje) + statuskort.linjer) {
                 assertEquals(
                     linje.verdi,
-                    get<OppgaveQueryService>().queryForAntall(QueryRequest(Områder.AKTIVITETSPENGER, linje.kildespørring)),
+                    get<OppgaveQueryService>().queryForAntall(QueryRequest(QueryTilgang.UTEN_KODE6, Områder.AKTIVITETSPENGER, linje.kildespørring)),
                 )
             }
         }
@@ -59,6 +60,9 @@ class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationT
         val kode6Kort = service.hentVerdi(Områder.AKTIVITETSPENGER, kode6 = true).tall
         assertEquals(listOf("BEHANDLINGER", "NAVFORVALTNING"), kode6Kort.map { it.tittel.kode })
         assertEquals(listOf(1L, 1L), kode6Kort.map { it.bunnlinje.verdi })
+        assertEquals(1L, get<OppgaveQueryService>().queryForAntall(
+            QueryRequest(QueryTilgang.KUN_KODE6, Områder.AKTIVITETSPENGER, kode6Kort.last().bunnlinje.kildespørring),
+        ))
     }
 
     @Test
@@ -88,7 +92,7 @@ class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationT
         for (statuskort in kort) {
             for (linje in listOf(statuskort.topplinje, statuskort.bunnlinje) + statuskort.linjer) {
                 assertEquals(linje.verdi, get<OppgaveQueryService>().queryForAntall(
-                    QueryRequest(Områder.AKTIVITETSPENGER, linje.kildespørring),
+                    QueryRequest(QueryTilgang.UTEN_KODE6, Områder.AKTIVITETSPENGER, linje.kildespørring),
                 ))
             }
         }
@@ -124,7 +128,7 @@ class AktivitetspengerStatusFordelingIntegrationTest : AbstractK9LosIntegrationT
             get<OppgaveV3Repository>().nyOppgaveversjon(oppgave, tx)
             get<AktivOgPartisjonertOppgaveAjourholdTjeneste>().ajourholdOppgave(oppgave, 0, tx)
             get<PepCacheRepository>().lagre(
-                PepCache(id, område, beskyttelse == PersonBeskyttelseType.KODE6, false, LocalDateTime.now()),
+                PepCache(id, område, beskyttelse == PersonBeskyttelseType.KODE6, false, false, LocalDateTime.now()),
                 tx,
             )
         }

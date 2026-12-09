@@ -74,7 +74,8 @@ fun Route.LagretSøkApi() {
                 val antall = lagretSøkTjeneste.hentAntall(
                     område = coroutineContext.område(),
                     navIdent = coroutineContext.idToken().getNavIdent(),
-                    lagretSøkId = call.parameters["id"]!!.toLong()
+                    lagretSøkId = call.parameters["id"]!!.toLong(),
+                    kode6 = pepClient.harTilgangTilKode6(),
                 )
                 if (antall == null) {
                     call.respond(HttpStatusCode.NotFound)

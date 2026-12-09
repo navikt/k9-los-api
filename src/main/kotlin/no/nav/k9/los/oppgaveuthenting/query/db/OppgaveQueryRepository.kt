@@ -15,6 +15,7 @@ import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.Kodeverkreferanse
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.Synlighet
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.felter.Oppgavefelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.felter.Verdiforklaring
 import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.OppgaveQueryRad
@@ -33,15 +34,22 @@ class OppgaveQueryRepository(
     private val log: Logger = LoggerFactory.getLogger("OppgaveQueryRepository")
 
     @WithSpan
-    fun hentAlleFelter(område: Områder): List<Oppgavefelt> {
-        return using(sessionOf(datasource)) {
-            it.transaction { tx -> hentAlleFelterMedMer(område, tx = tx).map { it.oppgavefelt } }
+    fun hentAlleFelter(område: Områder, queryTilgang: QueryTilgang): List<Oppgavefelt> {
+        return using(sessionOf(datasource)) { session ->
+            session.transaction { tx ->
+                hentAlleFelterMedMer(
+                    område,
+                    queryTilgang,
+                    tx = tx
+                ).map { it.oppgavefelt }
+            }
         }
     }
 
     @WithSpan
     private fun hentAlleFelterMedMer(
         område: Områder,
+        queryTilgang: QueryTilgang,
         medKodeverk: Boolean = true,
         tx: TransactionalSession
     ): List<OppgavefeltMedMer> {
@@ -121,6 +129,12 @@ class OppgaveQueryRepository(
             )
         }
 
+        val personbeskyttelser = when (queryTilgang) {
+            QueryTilgang.KUN_KODE6 -> listOf(PersonBeskyttelseType.KODE6)
+            QueryTilgang.UTEN_KODE6 -> listOf(PersonBeskyttelseType.KODE7, PersonBeskyttelseType.EGEN_ANSATT)
+            QueryTilgang.SYSTEM -> PersonBeskyttelseType.entries
+        }
+
         val standardfelter = listOf(
             Oppgavefelt(
                 null,
@@ -169,11 +183,11 @@ class OppgaveQueryRepository(
             Oppgavefelt(
                 område = null,
                 kode = "personbeskyttelse",
-                visningsnavn = "Kode 7 eller egen ansatt",
+                visningsnavn = "Personbeskyttelse",
                 tolkes_som = "String",
-                synlighet = Synlighet.UNDER_STREKEN,
+                synlighet = Synlighet.OVER_STREKEN,
                 verdiforklaringerErUttømmende = true,
-                verdiforklaringer = PersonBeskyttelseType.entries.map {
+                verdiforklaringer = personbeskyttelser.map {
                     Verdiforklaring(
                         verdi = it.kode,
                         visningsnavn = it.beskrivelse,
@@ -227,7 +241,7 @@ class OppgaveQueryRepository(
         request: QueryRequest,
         now: LocalDateTime
     ): List<OppgaveQueryRad> {
-        val felter = hentAlleFelterMedMer(request.område, medKodeverk = false, tx)
+        val felter = hentAlleFelterMedMer(request.område, request.tilgang, medKodeverk = false, tx)
             .associateBy { felt -> OmrådeOgKode(felt.oppgavefelt.område, felt.oppgavefelt.kode) }
 
         val sqlBuilder = OppgaveQueryToSqlMapper.toSql(request, felter, now)

@@ -710,6 +710,7 @@ fun common(app: Application, config: Configuration) = module {
         UttrekkJobb(
             oppgaveQueryService = get(),
             uttrekkTjeneste = get(),
+            saksbehandlerRepository = get(),
         )
     }
 

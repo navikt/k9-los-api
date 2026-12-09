@@ -6,7 +6,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypenavn
-import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.AktivitetspengerStatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.K9StatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.StatusFordelingService
@@ -14,6 +13,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Aggregeringsfunksjon
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -58,14 +58,14 @@ class StatusFordelingServiceTest {
         assertEquals(listOf(9L, 2L, 7L), kort.map { it.topplinje.verdi })
         assertEquals(listOf("venter"), kort[1].linjer.map { it.visningsnavn })
         assertEquals(listOf("uavklart"), kort[2].linjer.map { it.visningsnavn })
-        assertTrue(forespørsler.all { it.område == Områder.AKTIVITETSPENGER })
+        assertTrue(forespørsler.all { it.område == Områder.AKTIVITETSPENGER && it.tilgang == QueryTilgang.UTEN_KODE6 })
 
         kort.forEachIndexed { indeks, statuskort ->
             val forespørsel = forespørsler[indeks].oppgaveQuery
             assertEquals(forespørsel.filtere, statuskort.bunnlinje.kildespørring.filtere)
             (listOf(statuskort.topplinje, statuskort.bunnlinje) + statuskort.linjer).forEach { linje ->
                 assertEquals(forespørsel.filterOrNull("oppgavetype"), linje.kildespørring.filterOrNull("oppgavetype"))
-                assertEquals(listOf(PersonBeskyttelseType.UTEN_KODE6.kode), linje.kildespørring.filter("personbeskyttelse").verdi)
+                assertTrue(linje.kildespørring.filtere.none { it is FeltverdiOppgavefilter && it.kode == "personbeskyttelse" })
                 assertTrue(linje.kildespørring.select.isEmpty())
             }
             assertEquals(EksternFeltverdiOperator.EQUALS, statuskort.topplinje.kildespørring.filter("oppgavestatus").operator)
@@ -97,7 +97,7 @@ class StatusFordelingServiceTest {
         val medKode6 = service.hentVerdi(Områder.AKTIVITETSPENGER, true)
         val k9Verdi = service.hentVerdi(Områder.K9, false)
 
-        assertTrue(forespørsler.any { it.område == Områder.AKTIVITETSPENGER && it.oppgaveQuery.filter("personbeskyttelse").verdi == listOf(PersonBeskyttelseType.KODE6.kode) })
+        assertTrue(forespørsler.any { it.område == Områder.AKTIVITETSPENGER && it.tilgang == QueryTilgang.KUN_KODE6 })
         assertTrue(forespørsler.any { it.område == Områder.K9 })
 
         clearMocks(queryService, answers = false)
@@ -131,6 +131,9 @@ class StatusFordelingServiceTest {
         assertTrue(kort.all { it.bunnlinje.verdi == 6L })
         assertEquals(listOf("venter Kabal", "venter annet", "uavklart"), kort[4].linjer.map { it.visningsnavn })
         assertEquals(listOf(2L, 1L, 1L), kort[4].linjer.map { it.verdi })
+        assertTrue(kort.flatMap { listOf(it.topplinje, it.bunnlinje) + it.linjer }.all { linje ->
+            linje.kildespørring.filtere.none { it is FeltverdiOppgavefilter && it.kode == "personbeskyttelse" }
+        })
     }
 
     private fun OppgaveQuery.filter(kode: String) = filtere.filterIsInstance<FeltverdiOppgavefilter>().single { it.kode == kode }

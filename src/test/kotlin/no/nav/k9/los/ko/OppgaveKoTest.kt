@@ -37,7 +37,12 @@ class OppgaveKoTest : AbstractK9LosIntegrationTest() {
         assertThat(oppgaveKo.oppgaveQuery.filtere).isEqualTo(
             listOf(
                 FeltverdiOppgavefilter(null, "oppgavestatus", EksternFeltverdiOperator.IN, listOf(Oppgavestatus.AAPEN.kode)),
-                FeltverdiOppgavefilter(null, "personbeskyttelse", EksternFeltverdiOperator.IN, listOf(PersonBeskyttelseType.UGRADERT.kode)),
+                FeltverdiOppgavefilter(
+                    område = null,
+                    kode = "personbeskyttelse",
+                    operator = EksternFeltverdiOperator.NOT_IN,
+                    verdi = listOf(PersonBeskyttelseType.KODE7.kode, PersonBeskyttelseType.EGEN_ANSATT.kode),
+                ),
             )
         )
         assertThat(oppgaveKo.oppgaveQuery.order).isEqualTo(emptyList())
