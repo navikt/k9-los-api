@@ -16,6 +16,7 @@ import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
 import no.nav.k9.los.saksbehandleradmin.OpprettSaksbehandler
@@ -45,7 +46,7 @@ class OppgaveKoTest : AbstractK9LosIntegrationTest() {
                 ),
             )
         )
-        assertThat(oppgaveKo.oppgaveQuery.order).isEqualTo(emptyList())
+        assertThat(oppgaveKo.oppgaveQuery.order.single()).isEqualTo(EnkelOrderFelt(område = Områder.UNGDOMSPROGRAMYTELSEN, "mottattDato", true))
 
         oppgaveKoRepository.slett(Områder.UNGDOMSPROGRAMYTELSEN, false, oppgaveKo.id)
     }
