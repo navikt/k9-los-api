@@ -3,6 +3,7 @@ package no.nav.k9.los.ko
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.hasSize
+import assertk.assertions.isEqualTo
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -16,10 +17,13 @@ import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.infrastruktur.idtoken.IdTokenLocal
 import no.nav.k9.los.infrastruktur.pdl.IPdlService
 import no.nav.k9.los.ko.db.OppgaveKoRepository
+import no.nav.k9.los.ko.dto.OppgaveIKøDto
 import no.nav.k9.los.ko.dto.OppgaveKo
+import no.nav.k9.los.ko.dto.OppgaverIKøDto
 import no.nav.k9.los.kodeverk.BehandlingType
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.FeltdefinisjonTjeneste
+import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.Synlighet
 import no.nav.k9.los.oppgavedefinisjon.omraade.Område
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgavedefinisjon.oppgavetype.Oppgavetype
@@ -28,7 +32,10 @@ import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
 import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
+import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.Oppgavefeltverdi
+import no.nav.k9.los.oppgaveuthenting.query.dto.felter.Oppgavefelt as QueryFelt
 import no.nav.k9.los.reservasjon.ReservasjonV3Tjeneste
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import no.nav.k9.los.oppgaveuthenting.Oppgave
@@ -179,6 +186,58 @@ class OppgaveKoTjenesteTest {
                 )
             )
         }
+    }
+
+    @Test
+    fun `køvisning returnerer sorteringsverdier bare for tilgjengelige oppgaver`() = runBlocking {
+        val område = Områder.K9
+        val tilgang = QueryTilgang.UTEN_KODE6
+        val avgrensning = Avgrensning(10, 0)
+        val kode = "mottattDato"
+        val dato = "2026-01-15T11:30:00"
+        val sortering = EnkelOrderFelt(område, kode, true)
+        val kø = mockk<OppgaveKo>()
+        val repository = mockk<OppgaveKoRepository>()
+        val queryService = mockk<OppgaveQueryService>()
+        val pepClient = mockk<IPepClient>()
+        val builder = mockk<OppgaveSammendragDtoBuilder>()
+        val tjeneste = OppgaveKoTjeneste(
+            mockk(), repository, queryService, mockk(), mockk(), mockk(), pepClient, Channel(), mockk(), builder,
+        )
+        val skjult = oppgave("skjult", "SAK-1")
+        val synlig = oppgave("synlig", "SAK-2")
+        val sammendrag = mockk<OppgaveSammendragDto>()
+        every { kø.id } returns 1L
+        every { repository.hent(område, false, 1L) } returns kø
+        every { queryService.hentAlleFelter(område, tilgang, false) } returns listOf(
+            QueryFelt(område, kode, "Mottatt dato", "Timestamp", Synlighet.UNDER_STREKEN, verdiforklaringer = emptyList())
+        )
+        coEvery { pepClient.harTilgangTilOppgaveV3(område, any(), skjult, Action.read) } returns false
+        coEvery { pepClient.harTilgangTilOppgaveV3(område, any(), synlig, Action.read) } returns true
+        coEvery { builder.bygg(listOf(synlig), emptyMap()) } returns listOf(sammendrag)
+
+        every { kø.oppgaveQuery } returns OppgaveQuery(filtere = emptyList(), order = listOf(sortering))
+        every {
+            queryService.queryForOppgaveMedFeltverdier(match { request ->
+                val select = request.oppgaveQuery.select.singleOrNull() as? EnkelSelectFelt
+                request.tilgang == tilgang && request.område == område && request.fjernReserverte &&
+                    request.avgrensning == avgrensning && request.oppgaveQuery.order == listOf(sortering) &&
+                    select?.område == område && select?.kode == kode
+            })
+        } returns listOf(
+            skjult to listOf(Oppgavefeltverdi(område, kode, "2026-01-14T11:30:00")),
+            synlig to listOf(Oppgavefeltverdi(område, kode, dato)),
+        )
+        assertThat(tjeneste.hentOppgaverFraKøMedSorteringskolonne(område, false, IdTokenLocal(), 1L, avgrensning))
+            .isEqualTo(OppgaverIKøDto(KodeOgNavnDto(kode, "Mottatt dato"), listOf(OppgaveIKøDto(sammendrag, dato))))
+
+        val utenSortering = OppgaveQuery(filtere = emptyList(), order = emptyList())
+        every { kø.oppgaveQuery } returns utenSortering
+        every {
+            queryService.queryForOppgaveMedFeltverdier(QueryRequest(tilgang, område, utenSortering, true, avgrensning))
+        } returns listOf(synlig to emptyList())
+        assertThat(tjeneste.hentOppgaverFraKøMedSorteringskolonne(område, false, IdTokenLocal(), 1L, avgrensning))
+            .isEqualTo(OppgaverIKøDto(null, listOf(OppgaveIKøDto(sammendrag, null))))
     }
 
     private fun oppgave(eksternId: String, saksnummer: String): Oppgave {

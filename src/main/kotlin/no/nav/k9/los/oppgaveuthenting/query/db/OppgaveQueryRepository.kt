@@ -34,12 +34,13 @@ class OppgaveQueryRepository(
     private val log: Logger = LoggerFactory.getLogger("OppgaveQueryRepository")
 
     @WithSpan
-    fun hentAlleFelter(område: Områder, queryTilgang: QueryTilgang): List<Oppgavefelt> {
+    fun hentAlleFelter(område: Områder, queryTilgang: QueryTilgang, medKodeverk: Boolean = true): List<Oppgavefelt> {
         return using(sessionOf(datasource)) { session ->
             session.transaction { tx ->
                 hentAlleFelterMedMer(
                     område,
                     queryTilgang,
+                    medKodeverk = medKodeverk,
                     tx = tx
                 ).map { it.oppgavefelt }
             }

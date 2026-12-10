@@ -11,8 +11,10 @@ import no.nav.k9.los.infrastruktur.rest.idToken
 import no.nav.k9.los.infrastruktur.rest.område
 import no.nav.k9.los.infrastruktur.utils.OpentelemetrySpanUtil
 import no.nav.k9.los.ko.dto.OppgaveKo
+import no.nav.k9.los.ko.dto.OppgaverIKøDto
 import no.nav.k9.los.ko.dto.ReservasjonV3FraKøDto
 import no.nav.k9.los.ko.dto.SaksbehandlerForKolisteDto
+import no.nav.k9.los.oppgaveuthenting.query.Avgrensning
 import no.nav.k9.los.oppgaveuthenting.sammendrag.OppgaveSammendragDto
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import org.koin.ktor.ext.inject
@@ -107,6 +109,57 @@ fun Route.OppgaveKoSaksbehandlerApisNy() {
             } else {
                 call.respond(HttpStatusCode.Forbidden)
             }
+        }
+    }
+
+    get("/{id}/oppgaver-i-koen-med-sorteringskolonne", {
+        operationId = "hentOppgaverISaksbehandlerkoMedSorteringskolonne"
+        summary = "Hent oppgaver i oppgavekø med sorteringskolonne"
+        request {
+            pathParameter<Long>("id") { required = true }
+            queryParameter<Long>("limit") {
+                description = "Maksimalt antall oppgaver. Standard er 10. Må være mellom 1 og 100."
+                required = false
+            }
+            queryParameter<Long>("offset") {
+                description = "Antall oppgaver som hoppes over før tilgangsfiltrering. Standard er 0 eller større."
+                required = false
+            }
+        }
+        response {
+            HttpStatusCode.OK to {
+                description = "Inntil limit tilgjengelige oppgaver fra oppgavekøen"
+                body<OppgaverIKøDto>()
+            }
+            HttpStatusCode.BadRequest to { description = "Ugyldig limit eller offset" }
+            HttpStatusCode.Forbidden to { description = "Innlogget bruker mangler basistilgang" }
+            HttpStatusCode.NotFound to { description = "Oppgavekøen finnes ikke for gjeldende område og skjerming" }
+        }
+    }) {
+        requestContextService.withRequestContext(call) {
+            if (!pepClient.harBasisTilgang()) {
+                call.respond(HttpStatusCode.Forbidden)
+                return@withRequestContext
+            }
+            val limit = (call.request.queryParameters["limit"] ?: "10").toLongOrNull()
+            val offset = (call.request.queryParameters["offset"] ?: "0").toLongOrNull()
+            if (limit == null || limit !in 1L..100L) {
+                call.respond(HttpStatusCode.BadRequest, "limit må være et heltall mellom 1 og 100")
+                return@withRequestContext
+            }
+            if (offset == null || offset < 0) {
+                call.respond(HttpStatusCode.BadRequest, "offset må være et heltall som er 0 eller større")
+                return@withRequestContext
+            }
+            call.respond(
+                oppgaveKoTjeneste.hentOppgaverFraKøMedSorteringskolonne(
+                    område = coroutineContext.område(),
+                    kode6 = pepClient.harTilgangTilKode6(),
+                    idToken = coroutineContext.idToken(),
+                    oppgaveKoId = checkNotNull(call.parameters["id"]).toLong(),
+                    avgrensning = Avgrensning(limit, offset),
+                )
+            )
         }
     }
 
