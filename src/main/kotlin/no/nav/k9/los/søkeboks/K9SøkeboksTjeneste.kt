@@ -9,6 +9,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
@@ -40,7 +41,7 @@ class K9SøkeboksTjeneste(
         return transformerTilSøkeresultat(oppgaver)
     }
 
-    private fun finnOppgaverForJournalpostId(journalpostId: String): List<Oppgave> {
+    private suspend fun finnOppgaverForJournalpostId(journalpostId: String): List<Oppgave> {
         val query = OppgaveQuery(
             filtere = listOf(
                 FeltverdiOppgavefilter(
@@ -51,7 +52,7 @@ class K9SøkeboksTjeneste(
                 )
             ), order = listOf(EnkelOrderFelt(Områder.K9, "mottattDato", false))
         )
-        return queryService.queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery = query))
+        return hentOppgaver(query)
     }
 
     private suspend fun finnOppgaverForSøkersFnr(fnr: String): List<Oppgave> {
@@ -67,10 +68,10 @@ class K9SøkeboksTjeneste(
                 )
             ), order = listOf(EnkelOrderFelt(Områder.K9, "mottattDato", false))
         )
-        return queryService.queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery = query))
+        return hentOppgaver(query)
     }
 
-    private fun finnOppgaverForAktørId(aktørIder: List<String>): List<Oppgave> {
+    private suspend fun finnOppgaverForAktørId(aktørIder: List<String>): List<Oppgave> {
         val query = OppgaveQuery(
             filtere = listOf(
                 FeltverdiOppgavefilter(
@@ -81,10 +82,10 @@ class K9SøkeboksTjeneste(
                 )
             ), order = listOf(EnkelOrderFelt(Områder.K9, "mottattDato", false))
         )
-        return queryService.queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery = query))
+        return hentOppgaver(query)
     }
 
-    private fun finnOppgaverForSaksnummer(saksnummer: String): List<Oppgave> {
+    private suspend fun finnOppgaverForSaksnummer(saksnummer: String): List<Oppgave> {
         val query = OppgaveQuery(
             filtere = listOf(
                 FeltverdiOppgavefilter(
@@ -95,7 +96,12 @@ class K9SøkeboksTjeneste(
                 )
             ), order = listOf(EnkelOrderFelt(Områder.K9, "mottattDato", false))
         )
-        return queryService.queryForOppgave(QueryRequest(Områder.K9, oppgaveQuery = query))
+        return hentOppgaver(query)
+    }
+
+    private suspend fun hentOppgaver(query: OppgaveQuery): List<Oppgave> {
+        val tilgang = QueryTilgang.fraBoolean(pepClient.tilganger(Områder.K9).kode6)
+        return queryService.queryForOppgave(QueryRequest(tilgang, Områder.K9, query))
     }
 
     private suspend fun transformerTilSøkeresultat(

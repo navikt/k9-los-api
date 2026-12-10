@@ -2,6 +2,7 @@ package no.nav.k9.los.oppgaveuthenting.query.db
 
 import kotliquery.Row
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Aggregeringsfunksjon
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Oppgavefilter
@@ -47,4 +48,5 @@ interface OppgaveQuerySqlBuilder {
     // Det som bygges
     fun getQuery(): String
     fun getParams(): Map<String, Any?>
+    fun medTilgang(tilgang: QueryTilgang)
 }

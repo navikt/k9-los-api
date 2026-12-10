@@ -22,6 +22,7 @@ fun Route.OppgaveQueryApis() {
             if (pepClient.harBasisTilgang()) {
                 val oppgaveQuery = call.receive<OppgaveQuery>()
                 call.respond(oppgaveQueryService.queryForAntall(QueryRequest(
+                    tilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6()),
                     område = coroutineContext.område(),
                     oppgaveQuery = oppgaveQuery,
                     fjernReserverte = false
@@ -37,6 +38,7 @@ fun Route.OppgaveQueryApis() {
             if (pepClient.harBasisTilgang()) {
                 val oppgaveQuery = call.receive<OppgaveQuery>()
                 call.respond(oppgaveQueryService.validate(QueryRequest(
+                    tilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6()),
                     område = coroutineContext.område(),
                     oppgaveQuery = oppgaveQuery
                 )))
@@ -49,7 +51,9 @@ fun Route.OppgaveQueryApis() {
     get("/felter") {
         requestContextService.withRequestContext(call) {
             if (pepClient.harBasisTilgang()) {
-                call.respond(Oppgavefelter(oppgaveQueryService.hentAlleFelter(coroutineContext.område())))
+                val område = coroutineContext.område()
+                val queryTilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6())
+                call.respond(Oppgavefelter(oppgaveQueryService.hentAlleFelter(område, queryTilgang)))
             } else {
                 call.respond(HttpStatusCode.Forbidden)
             }

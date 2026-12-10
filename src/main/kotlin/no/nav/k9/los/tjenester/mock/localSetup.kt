@@ -28,7 +28,7 @@ import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.K9TilbakeEventHan
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventHandler
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventTilOppgaveAdapter
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.akt.kodeverk.AktBehandlendeEnhet
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpBehandlendeEnhet
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9FagsakYtelseType
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import no.nav.k9.los.kodeverk.BehandlingStatus
@@ -117,7 +117,7 @@ object localSetup : KoinComponent {
     }
 
     fun initSaksbehandlere() {
-        if (profile == KoinProfile.LOCAL) {
+        if (profile.kjørerUtenforNais) {
             runBlocking {
                 listOf(
                     mapOf(
@@ -147,7 +147,7 @@ object localSetup : KoinComponent {
     }
 
     fun initK9SakOppgaver(antall: Int) {
-        if (profile == KoinProfile.LOCAL) {
+        if (profile.kjørerUtenforNais) {
             for (i in 0..<antall) {
                 val eksternId = UUID.randomUUID()
                 val behandlingId = Random.nextLong(0, 2000)
@@ -249,7 +249,7 @@ object localSetup : KoinComponent {
     }
 
     fun initKlageoppgaver(antall: Int) {
-        if (profile == KoinProfile.LOCAL) {
+        if (profile.kjørerUtenforNais) {
             for (i in 0..<antall) {
                 val event = K9KlageEventDto(
                     eksternId = UUID.randomUUID(),
@@ -294,7 +294,7 @@ object localSetup : KoinComponent {
     }
 
     fun initTilbakeoppgaver(antall: Int) {
-        if (profile == KoinProfile.LOCAL) {
+        if (profile.kjørerUtenforNais) {
             for (i in 0..<antall) {
                 val event = K9TilbakeEventDto(
                     eksternId = UUID.randomUUID(),
@@ -325,7 +325,7 @@ object localSetup : KoinComponent {
     }
 
     fun initPunsjoppgaver(antall: Int) {
-        if (profile == KoinProfile.LOCAL) {
+        if (profile.kjørerUtenforNais) {
             for (i in 0..<antall) {
                 punsjEventHandler.prosesser(
                     K9PunsjEventDto(
@@ -366,7 +366,7 @@ object localSetup : KoinComponent {
     )
 
     fun initAktivitetspengeroppgaver(antall: Int) {
-        if (profile != KoinProfile.LOCAL) {
+        if (!profile.kjørerUtenforNais) {
             return
         }
         for (i in 0..<antall) {
@@ -406,14 +406,14 @@ object localSetup : KoinComponent {
                 eventHendelse = UngEventHendelse.AKSJONSPUNKT_OPPRETTET,
                 behandlingStatus = UngBehandlingStatus.UTREDES.kode,
                 behandlingSteg = aksjonspunkt.behandlingSteg.kode,
-                behandlendeEnhet = AktBehandlendeEnhet.entries
-                    .filter { it != AktBehandlendeEnhet.UKJENT }
+                behandlendeEnhet = AvpBehandlendeEnhet.entries
+                    .filter { it != AvpBehandlendeEnhet.UKJENT }
                     .shuffled().first().kode,
                 ansvarligBeslutterForTotrinn = null,
                 ansvarligSaksbehandlerForTotrinn = null,
                 navKontorAnsvarligSaksbehandler = if (hosLokalkontor) "Z123456" else null,
                 navKontorBeslutter = null,
-                navKontorbehandlendeEnhet = if (hosLokalkontor) AktBehandlendeEnhet.FALKENBORG.kode else null,
+                navKontorbehandlendeEnhet = if (hosLokalkontor) AvpBehandlendeEnhet.FALKENBORG.kode else null,
                 resultatType = UngBehandlingResultatType.IKKE_FASTSATT.kode,
                 ytelseTypeKode = UngFagsakYtelseType.AKTIVITETSPENGER.kode,
                 behandlingTypeKode = behandlingType.kode,

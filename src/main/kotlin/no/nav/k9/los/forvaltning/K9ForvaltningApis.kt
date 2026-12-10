@@ -14,11 +14,12 @@ import no.nav.k9.los.domeneadaptere.eventlager.EventRepository
 import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9Oppgavetypenavn
 import no.nav.k9.los.domeneadaptere.k9.avstemming.Avstemmingsrapport
-import no.nav.k9.los.domeneadaptere.k9.avstemming.AvstemmingsTjeneste
+import no.nav.k9.los.domeneadaptere.avstemming.k9.AvstemmingsTjeneste
 import no.nav.k9.los.domeneadaptere.statistikk.StatistikkRepository
 import no.nav.k9.los.infrastruktur.abac.IPepClient
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.infrastruktur.rest.RequestContextService
+import no.nav.k9.los.infrastruktur.rest.idToken
 import no.nav.k9.los.infrastruktur.rest.område
 import no.nav.k9.los.infrastruktur.utils.IkkeImplementertException
 import no.nav.k9.los.ko.OppgaveKoTjeneste
@@ -29,6 +30,7 @@ import no.nav.k9.los.oppgaveuthenting.enkeltoppslag.AktivOppgaveOppslag
 import no.nav.k9.los.oppgaveuthenting.enkeltoppslag.TemporalOppgaveOppslag
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
@@ -160,6 +162,7 @@ fun Route.K9ForvaltningApis() {
                 }
 
                 val query = QueryRequest(
+                    tilgang = QueryTilgang.UTEN_KODE6,
                     område = Områder.K9,
                     oppgaveQuery = OppgaveQuery(
                         filtere = listOf(
@@ -387,7 +390,7 @@ fun Route.K9ForvaltningApis() {
         requestContextService.withRequestContext(call) {
             if (pepClient.kanLeggeUtDriftsmelding()) {
                 val fagsystem = Fagsystem.fraParameter(call.parameters["fagsystem"]!!)
-                val avstemmingsrapport = avstemmingsTjeneste.avstem(fagsystem)
+                val avstemmingsrapport = avstemmingsTjeneste.avstem(fagsystem, coroutineContext.idToken())
                 call.respond(avstemmingsrapport)
             } else {
                 call.respond(HttpStatusCode.Forbidden)
@@ -432,7 +435,10 @@ fun Route.K9ForvaltningApis() {
         }) {
             requestContextService.withRequestContext(call) {
                 if (pepClient.kanLeggeUtDriftsmelding()) {
-                    call.respond(oppgaveKoTjeneste.hentOppgavekøer(område = coroutineContext.område(), skjermet = false).map { it.id })
+                    call.respond(oppgaveKoTjeneste.hentOppgavekøer(
+                        område = coroutineContext.område(),
+                        skjermet = false,
+                    ).map { it.id })
                 } else {
                     call.respond(HttpStatusCode.Forbidden)
                 }
@@ -462,7 +468,7 @@ fun Route.K9ForvaltningApis() {
                         område = coroutineContext.område(),
                         oppgaveKoId = køId,
                         filtrerReserverte = medReserverte,
-                        skjermet = false
+                        skjermet = false,
                     )
                     call.respond(if (antall > 10) antall else -1)
                 } else {
@@ -609,7 +615,13 @@ fun Route.K9ForvaltningApis() {
                         verdi = listOf(K9Oppgavetypenavn.fraFagsystem(fagsystem).kode)
                     )
                 )
-                val eksternIder = oppgaveQueryService.queryForOppgaveEksternId(QueryRequest(Områder.K9, oppgaveQuery))
+                val eksternIder = oppgaveQueryService.queryForOppgaveEksternId(
+                    QueryRequest(
+                        QueryTilgang.UTEN_KODE6,
+                        Områder.K9,
+                        oppgaveQuery
+                    )
+                )
                     .map { it.eksternId }
                     .distinct()
 
@@ -672,7 +684,13 @@ fun Route.K9ForvaltningApis() {
                         verdi = listOf(fagsystem.oppgavetypeKode)
                     )
                 )
-                val eksternIder = oppgaveQueryService.queryForOppgaveEksternId(QueryRequest(Områder.K9, oppgaveQuery))
+                val eksternIder = oppgaveQueryService.queryForOppgaveEksternId(
+                    QueryRequest(
+                        QueryTilgang.UTEN_KODE6,
+                        Områder.K9,
+                        oppgaveQuery
+                    )
+                )
                     .map { it.eksternId }
                     .distinct()
 
@@ -742,4 +760,3 @@ enum class DvhSendingFagsystem(@JsonValue val oppgavetypeKode: String) {
         }
     }
 }
-

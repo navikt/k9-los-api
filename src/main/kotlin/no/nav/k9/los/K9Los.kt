@@ -52,6 +52,7 @@ import no.nav.k9.los.driftsmelding.DriftsmeldingerApisNy
 import no.nav.k9.los.forvaltning.K9ForvaltningApis
 import no.nav.k9.los.infrastruktur.abac.SifAbacPdpUtilgjengeligException
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
+import no.nav.k9.los.infrastruktur.db.Appversjonsvakt
 import no.nav.k9.los.infrastruktur.db.DB_AWARE_PARALLELISM
 import no.nav.k9.los.infrastruktur.db.migrate
 import no.nav.k9.los.infrastruktur.jobbplanlegger.Jobbplanlegger
@@ -91,6 +92,8 @@ import no.nav.k9.los.sisteoppgaver.SisteOppgaverApiNy
 import no.nav.k9.los.søkeboks.K9SøkeboksApi
 import no.nav.k9.los.søkeboks.SøkeboksApiNy
 import no.nav.k9.los.tjenester.mock.localSetup
+import no.nav.k9.los.tjenester.mock.TestdataTjeneste
+import no.nav.k9.los.tjenester.mock.testdataApi
 import no.nav.k9.los.uttrekk.UttrekkApi
 import no.nav.k9.los.uttrekk.UttrekkApiNy
 import no.nav.k9.los.uttrekk.UttrekkJobb
@@ -102,9 +105,9 @@ import java.time.Duration
 import java.util.*
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.akt.Områdesetup as AktOmrådesetup
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.Områdesetup as K9Områdesetup
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.upy.Områdesetup as UpyOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup as AvpOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup as K9Områdesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup as UngOmrådesetup
 
 fun main(args: Array<String>): Unit = EngineMain.main(args)
 
@@ -114,7 +117,6 @@ fun Application.k9Los() {
     DefaultExports.initialize()
 
     val configuration = Configuration(environment.config)
-    migrate(configuration)
     val issuers = configuration.issuers()
 
     install(Koin) {
@@ -122,10 +124,18 @@ fun Application.k9Los() {
     }
 
     val koin = getKoin()
+    val appversjonsvakt = koin.get<Appversjonsvakt>()
 
+    try {
+        appversjonsvakt.taOverHvisTabellFinnes()
+    } catch (e: Exception) {
+        log.warn("Klarte ikke å ta over som aktiv appversjon før migrering", e)
+    }
+    migrate(configuration)
+    appversjonsvakt.taOver()
     koin.get<K9Områdesetup>().setup()
-    koin.get<AktOmrådesetup>().setup()
-    koin.get<UpyOmrådesetup>().setup()
+    koin.get<AvpOmrådesetup>().setup()
+    koin.get<UngOmrådesetup>().setup()
 
     koin.get<EventlagerNokkeltallPrometheusCollector>()
 
@@ -164,21 +174,25 @@ fun Application.k9Los() {
     ) { start(koin.get<Channel<KøpåvirkendeHendelse>>(named("KøpåvirkendeHendelseChannel"))) }
 
 
-    val kafkaConsumerLifecycleService = koin.get<KafkaConsumerLifecycleService>()
+    val kafkaConsumerLifecycleService = koin.getOrNull<KafkaConsumerLifecycleService>()
 
     monitor.subscribe(ApplicationStopping) {
-        log.info("Stopper kafka-consumere.")
-        kafkaConsumerLifecycleService.stop()
-        log.info("Kafka-consumere stoppet.")
+        if (kafkaConsumerLifecycleService != null) {
+            log.info("Stopper kafka-consumere.")
+            kafkaConsumerLifecycleService.stop()
+            log.info("Kafka-consumere stoppet.")
+        }
         log.info("Stopper pipeline")
         refreshOppgaveV3Jobb.cancel()
     }
 
     OppgavestatistikkTjeneste(
-        statistikkPublisher = koin.get(),
+        publishere = koin.get(),
         transactionalManager = koin.get(),
         statistikkRepository = koin.get(),
         pepCacheRepository = koin.get(),
+        appversjonsvakt = koin.get(),
+        eventRepository = koin.get(),
     )
 
     install(CallLogging) {
@@ -211,8 +225,14 @@ fun Application.k9Los() {
             frequency = Duration.ofMinutes(1)
         )
 
-        if ((KoinProfile.LOCAL == koin.get<KoinProfile>())) {
+        val profil = koin.get<KoinProfile>()
+        if (profil.kjørerUtenforNais) {
             api(eksponerSwagger = true)
+            if (profil == KoinProfile.LOCAL) {
+                testdataApi(
+                    TestdataTjeneste(koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
+                )
+            }
         } else {
             authenticate(*issuers.allIssuers()) {
                 api(eksponerSwagger = false)
@@ -388,18 +408,22 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
             )
         }
 
-        if (configuration.koinProfile == KoinProfile.LOCAL) {
+        if (configuration.koinProfile.kjørerUtenforNais) {
             add(
                 PlanlagtJobb.Oppstart(
                     navn = "Testdata",
                     prioritet = 2,
                 ) {
+                    // Midlertidig for VERDIKJEDE: e2e-testene i k9-verdikjede forventer testsaksbehandlerne.
+                    // Kan begrenses til LOCAL når testene ikke lenger er avhengige av dem.
                     localSetup.initSaksbehandlere()
-                    localSetup.initPunsjoppgaver(0)
-                    localSetup.initTilbakeoppgaver(0)
-                    localSetup.initKlageoppgaver(0)
-                    localSetup.initK9SakOppgaver(0)
-                    localSetup.initAktivitetspengeroppgaver(0)
+                    if (configuration.koinProfile == KoinProfile.LOCAL) {
+                        localSetup.initPunsjoppgaver(0)
+                        localSetup.initTilbakeoppgaver(0)
+                        localSetup.initKlageoppgaver(0)
+                        localSetup.initK9SakOppgaver(0)
+                        localSetup.initAktivitetspengeroppgaver(0)
+                    }
                 })
         }
 

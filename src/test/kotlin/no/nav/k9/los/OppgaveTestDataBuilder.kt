@@ -1,7 +1,7 @@
 package no.nav.k9.los
 
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.Områdesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.Datatype
 import no.nav.k9.los.oppgavedefinisjon.omraade.Område
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
@@ -26,7 +26,7 @@ class OppgaveTestDataBuilder(
 ) : KoinTest {
     private var område: Område
     val områdeRepository = get<OmrådeRepository>()
-    val områdeSetup = get<Områdesetup>()
+    val områdeSetup = get<K9Områdesetup>()
     val transactionManager = get<TransactionalManager>()
     val oppgavetypeRepo = get<OppgavetypeRepository>()
     val oppgaverepo = get<OppgaveV3Repository>()
@@ -85,7 +85,6 @@ class OppgaveTestDataBuilder(
         return transactionManager.transaction { tx ->
             oppgaverepo.nyOppgaveversjon(oppgave, tx)
             aktivOgPartisjonertOppgaveAjourholdTjeneste.ajourholdOppgave(oppgave, 0, tx)
-            oppgave
         }
     }
 }
@@ -96,6 +95,7 @@ enum class FeltType(
     val tolkesSom: String = "String"
 ) {
     AKTØR_ID("aktorId"),
+    SAKSNUMMER("saksnummer"),
     BEHANDLINGUUID("behandlingUuid"),
     BEHANDLING_TYPE("behandlingTypekode"),
     OPPGAVE_STATUS("oppgavestatus", område = null),

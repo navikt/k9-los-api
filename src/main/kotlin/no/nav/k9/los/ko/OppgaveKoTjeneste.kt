@@ -26,6 +26,7 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.Avgrensning
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
 import no.nav.k9.los.reservasjon.AlleredeReservertException
 import no.nav.k9.los.reservasjon.ManglerTilgangException
@@ -69,12 +70,14 @@ class OppgaveKoTjeneste(
         ønsketAntallOppgaver: Long,
         fjernReserverte: Boolean = false
     ): NesteOppgaverFraKoDto {
-        val kø = oppgaveKoRepository.hent(område, pepClient.harTilgangTilKode6(), oppgaveKoId)
+        val kode6 = pepClient.harTilgangTilKode6()
+        val kø = oppgaveKoRepository.hent(område, kode6, oppgaveKoId)
         val tilgjengeligeOppgaver = hentTilgjengeligeOppgaverFraKø(
             område = område,
+            kode6 = kode6,
             idToken = idToken,
             kø = kø,
-            ønsketAntallOppgaver = ønsketAntallOppgaver,
+            avgrensning = Avgrensning.maxAntall(ønsketAntallOppgaver),
             fjernReserverte = fjernReserverte,
         )
 
@@ -89,27 +92,30 @@ class OppgaveKoTjeneste(
         kode6: Boolean,
         idToken: IIdToken,
         oppgaveKoId: Long,
-        ønsketAntallOppgaver: Long,
+        limit: Long,
         fjernReserverte: Boolean = false,
+        offset: Long = 0,
     ): List<OppgaveSammendragDto> {
         val kø = oppgaveKoRepository.hent(område, kode6, oppgaveKoId)
-        val oppgaver = hentTilgjengeligeOppgaverFraKø(område, idToken, kø, ønsketAntallOppgaver, fjernReserverte)
+        val oppgaver = hentTilgjengeligeOppgaverFraKø(område, kode6, idToken, kø, Avgrensning(limit, offset), fjernReserverte)
         return oppgaveSammendragDtoBuilder.bygg(oppgaver)
     }
 
     private suspend fun hentTilgjengeligeOppgaverFraKø(
         område: Områder,
+        kode6: Boolean,
         idToken: IIdToken,
         kø: OppgaveKo,
-        ønsketAntallOppgaver: Long,
+        avgrensning: Avgrensning,
         fjernReserverte: Boolean,
     ): List<Oppgave> {
         val kandidatOppgaver = oppgaveQueryService.queryForOppgave(
             QueryRequest(
+                tilgang = QueryTilgang.fraBoolean(kode6),
                 område = område,
                 oppgaveQuery = kø.oppgaveQuery,
                 fjernReserverte = fjernReserverte,
-                avgrensning = Avgrensning.maxAntall(ønsketAntallOppgaver),
+                avgrensning = avgrensning,
             )
         )
 
@@ -220,7 +226,11 @@ class OppgaveKoTjeneste(
             AntallOppgaverForKøCacheKey(oppgaveKoId, filtrerReserverte),
             antallOppgaverCacheVarighet
         )
-        { oppgaveQueryService.queryForAntall(QueryRequest(område, ko.oppgaveQuery, fjernReserverte = filtrerReserverte)) }
+        {
+            oppgaveQueryService.queryForAntall(
+                QueryRequest(QueryTilgang.fraBoolean(skjermet), område, ko.oppgaveQuery, fjernReserverte = filtrerReserverte)
+            )
+        }
     }
 
     @WithSpan
@@ -270,6 +280,7 @@ class OppgaveKoTjeneste(
             val kandidatOppgaver = DetaljerMetrikker.time("taReservasjonFraKø", "queryForOppgaveId", "$oppgaveKoId") {
                 oppgaveQueryService.queryForOppgave(
                     QueryRequest(
+                        QueryTilgang.fraBoolean(skjermet),
                         område,
                         oppgavekø.oppgaveQuery,
                         fjernReserverte = true,

@@ -124,9 +124,12 @@ class ReservasjonV3Tjeneste(
         //sjekke tilgang på alle oppgaver tilknyttet nøkkel
         val oppgaverForReservasjonsnøkkel =
             reservasjonsnøkkelOppgaveOppslag.hentÅpneOppgaverForReservasjonsnøkkel(område, reservasjonsnøkkel, tx)
+        if (oppgaverForReservasjonsnøkkel.isEmpty()) {
+            throw FinnerIkkeDataException("Fant ingen ikke-lukkede oppgaver, reservasjonsforsøk feilet")
+        }
         if (!sjekkTilganger(område, oppgaverForReservasjonsnøkkel, reserverForId, utføresAvId)) {
             val saksbehandler = saksbehandlerRepository.finnSaksbehandlerMedId(reserverForId)!!
-            throw ManglerTilgangException("Saksbehandler ${saksbehandler.navn} mangler tilgang til å reservere nøkkel $reservasjonsnøkkel")
+            throw ManglerTilgangException("Saksbehandler med id=${saksbehandler.id} mangler tilgang til å reservere oppgaven")
         }
 
         //prøv å ta reservasjon
@@ -305,8 +308,7 @@ class ReservasjonV3Tjeneste(
         utføresAvId: Long,
     ): Boolean {
         val saksbehandler = saksbehandlerRepository.finnSaksbehandlerMedId(brukerIdSomSkalHaReservasjon)!!
-        // Reserverer innlogget bruker for seg selv, brukes innlogget brukers token.
-        // Ellers må tilgang sjekkes for den andre saksbehandleren.
+        // Ved tildeling til andre sjekkes bare mottakerens oppgavetilgang, ikke utførerens.
         val idTokenInnloggetBruker = if (brukerIdSomSkalHaReservasjon == utføresAvId) {
             coroutineContext.idToken()
         } else null

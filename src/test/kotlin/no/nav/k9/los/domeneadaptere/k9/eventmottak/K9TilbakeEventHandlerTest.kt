@@ -5,7 +5,7 @@ import assertk.assertions.isEqualTo
 import com.fasterxml.jackson.module.kotlin.readValue
 import no.nav.k9.kodeverk.behandling.aksjonspunkt.AksjonspunktStatus
 import no.nav.k9.los.AbstractK9LosIntegrationTest
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.Områdesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.K9TilbakeEventDto
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.K9TilbakeEventHandler
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
@@ -15,6 +15,7 @@ import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
@@ -34,7 +35,7 @@ class K9TilbakeEventHandlerTest : AbstractK9LosIntegrationTest() {
 
     @BeforeEach
     fun setup() {
-        get<Områdesetup>().setup()
+        get<K9Områdesetup>().setup()
         k9TilbakeEventHandler = get<K9TilbakeEventHandler>()
         oppgaveRepository = get<OppgaveRepository>()
         oppgaveQueryService = get<OppgaveQueryService>()
@@ -85,6 +86,7 @@ class K9TilbakeEventHandlerTest : AbstractK9LosIntegrationTest() {
 
         val antall = oppgaveQueryService.queryForAntall(
             QueryRequest(
+                QueryTilgang.SYSTEM,
                 Områder.K9,
                 OppgaveQuery(
                     listOf(

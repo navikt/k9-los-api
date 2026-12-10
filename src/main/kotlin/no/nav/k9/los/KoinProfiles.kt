@@ -19,26 +19,32 @@ import no.nav.k9.los.domeneadaptere.eventmottak.kafka.KafkaConsumerLifecycleServ
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.tilbake.UngTilbakeEventHandler
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.*
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.akt.Områdesetup as AktOmrådesetup
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.Områdesetup as K9Områdesetup
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.upy.Områdesetup as UpyOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup as AvpOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup as K9Områdesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup as UngOmrådesetup
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.klagetillos.beriker.K9KlageBerikerInterfaceKludge
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.klagetillos.beriker.K9KlageBerikerKlientLocal
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.klagetillos.beriker.K9KlageBerikerSystemKlient
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.saktillos.beriker.K9SakSystemKlient
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.saktillos.beriker.K9SakSystemKlientInterfaceKludge
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.saktillos.beriker.K9SakSystemKlientLocal
-import no.nav.k9.los.domeneadaptere.k9.avstemming.AvstemmingsTjeneste
-import no.nav.k9.los.domeneadaptere.k9.avstemming.punsj.systemklient.LocalPunsjAvstemmingsklient
-import no.nav.k9.los.domeneadaptere.k9.avstemming.punsj.systemklient.RestPunsjAvstemmingsklient
-import no.nav.k9.los.domeneadaptere.k9.avstemming.saksbehandling.systemklient.LocalSakAvstemmingsklient
-import no.nav.k9.los.domeneadaptere.k9.avstemming.saksbehandling.systemklient.RestSakAvstemmingsklient
+import no.nav.k9.los.domeneadaptere.avstemming.k9.AvstemmingsTjeneste
+import no.nav.k9.los.domeneadaptere.avstemming.k9.punsj.systemklient.LocalPunsjAvstemmingsklient
+import no.nav.k9.los.domeneadaptere.avstemming.k9.punsj.systemklient.RestPunsjAvstemmingsklient
+import no.nav.k9.los.domeneadaptere.avstemming.k9.saksbehandling.systemklient.LocalSakAvstemmingsklient
+import no.nav.k9.los.domeneadaptere.avstemming.k9.saksbehandling.systemklient.RestSakAvstemmingsklient
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.RefreshK9v3Tjeneste
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.restklient.IK9SakService
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.restklient.K9SakBehandlingOppfrisketRepository
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.restklient.K9SakServiceLocal
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.restklient.K9SakServiceSystemClient
-import no.nav.k9.los.domeneadaptere.statistikk.*
+import no.nav.k9.los.domeneadaptere.statistikk.k9.K9KlageOppgaveTilDVHMapper
+import no.nav.k9.los.domeneadaptere.statistikk.k9.K9SakOppgaveTilDVHMapper
+import no.nav.k9.los.domeneadaptere.statistikk.OppgavestatistikkTjeneste
+import no.nav.k9.los.domeneadaptere.statistikk.StatistikkKafkaPublisher
+import no.nav.k9.los.domeneadaptere.statistikk.StatistikkPublishere
+import no.nav.k9.los.domeneadaptere.statistikk.StatistikkPublisherLocal
+import no.nav.k9.los.domeneadaptere.statistikk.StatistikkRepository
 import no.nav.k9.los.driftsmelding.DriftsmeldingRepository
 import no.nav.k9.los.driftsmelding.DriftsmeldingTjeneste
 import no.nav.k9.los.forvaltning.ForvaltningRepository
@@ -48,6 +54,7 @@ import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
 import no.nav.k9.los.infrastruktur.azuregraph.AzureGraphService
 import no.nav.k9.los.infrastruktur.azuregraph.AzureGraphServiceLocal
 import no.nav.k9.los.infrastruktur.azuregraph.IAzureGraphService
+import no.nav.k9.los.infrastruktur.db.Appversjonsvakt
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.infrastruktur.db.hikariConfig
 import no.nav.k9.los.infrastruktur.metrikker.EventlagerNokkeltallPrometheusCollector
@@ -65,6 +72,7 @@ import no.nav.k9.los.lagretsok.LagretSøkTjeneste
 import no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.K9NyeOgFerdigstilteService
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.FeltdefinisjonRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
+import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavetypeRepository
 import no.nav.k9.los.oppgavemottak.AktivOgPartisjonertOppgaveAjourholdTjeneste
 import no.nav.k9.los.oppgavemottak.OppgaveV3Repository
@@ -103,15 +111,60 @@ import java.util.*
 import javax.sql.DataSource
 
 fun selectModulesBasedOnProfile(application: Application, config: Configuration): List<Module> {
-    return when (config.koinProfile()) {
-        LOCAL -> listOf(common(application, config), localDevConfig())
-        PREPROD -> listOf(common(application, config), naisCommonConfig(), preprodConfig(config))
-        PROD -> listOf(common(application, config), naisCommonConfig(), prodConfig(config))
+    return when (config.koinProfile) {
+        LOCAL -> listOf(common(application, config), localDevConfig(), utenKafkaConfig())
+        VERDIKJEDE -> listOf(common(application, config), localDevConfig(), kafkaConfig(config))
+        PREPROD -> listOf(common(application, config), naisCommonConfig(), kafkaConfig(config), preprodConfig(config))
+        PROD -> listOf(common(application, config), naisCommonConfig(), kafkaConfig(config), prodConfig(config))
+    }
+}
+
+fun kafkaConfig(config: Configuration) = module {
+    single {
+        KafkaConsumerLifecycleService(
+            kafkaAivenConfig = config.getProfileAwareKafkaAivenConfig(),
+            configuration = config,
+            k9sakEventHandler = get(),
+            k9TilbakeEventHandler = get(),
+            k9PunsjEventHandler = get(),
+            k9KlageEventHandler = get(),
+            ungSakEventHandler = get(),
+            ungTilbakeEventHandler = get(),
+        )
+    }
+
+    single {
+        HealthService(
+            healthChecks = get<KafkaConsumerLifecycleService>().isHealtyChecks()
+        )
+    }
+
+    single {
+        val kafkaConfig = config.getProfileAwareKafkaAivenConfig()
+        StatistikkPublishere(
+            sakK9 = StatistikkKafkaPublisher(kafkaConfig, "K9StatistikkSakPublisher", config.getÅpenStatistikkSakTopic()),
+            behandlingK9 = StatistikkKafkaPublisher(kafkaConfig, "K9StatistikkBehandlingPublisher", config.getÅpenStatistikkBehandlingTopic()),
+            behandlingAvp = StatistikkKafkaPublisher(kafkaConfig, "AvpStatistikkBehandlingPublisher", config.getÅpenAvpStatistikkBehandlingTopic()),
+            behandlingUng = StatistikkKafkaPublisher(kafkaConfig, "UngStatistikkBehandlingPublisher", config.getÅpenUngStatistikkBehandlingTopic()),
+        )
+    }
+}
+
+// Kun lokalt (K9LosDev): ingen Kafka-tilkobling
+fun utenKafkaConfig() = module {
+    single { HealthService(healthChecks = emptySet()) }
+    single {
+        StatistikkPublishere(
+            sakK9 = StatistikkPublisherLocal("sak-k9"),
+            behandlingK9 = StatistikkPublisherLocal("behandling-k9"),
+            behandlingAvp = StatistikkPublisherLocal("behandling-avp"),
+            behandlingUng = StatistikkPublisherLocal("behandling-ung"),
+        )
     }
 }
 
 fun common(app: Application, config: Configuration) = module {
-    single { config.koinProfile() }
+    single { config.koinProfile }
     single { config }
     single { RequestContextService(profile = get()) }
     single<DataSource> { hikariConfig(config) }
@@ -132,6 +185,7 @@ fun common(app: Application, config: Configuration) = module {
     single { OppgaveRepository(get()) }
 
     single { TransactionalManager(dataSource = get()) }
+    single { Appversjonsvakt(dataSource = get()) }
     single<Clock> { Clock.systemDefaultZone() }
 
     single {
@@ -159,7 +213,15 @@ fun common(app: Application, config: Configuration) = module {
     }
 
     single {
-        StatistikkRepository(get(), get())
+        StatistikkRepository(
+            dataSource = get(),
+            oppgavetypeRepository = get(),
+            aktiveOmråder = if (config.koinProfile == PROD) {
+                setOf(Områder.K9)
+            } else {
+                Områder.entries.toSet()
+            },
+        )
     }
 
     single {
@@ -212,13 +274,14 @@ fun common(app: Application, config: Configuration) = module {
         UngTilbakeEventHandler(
             eventRepository = get(),
             transactionalManager = get(),
-            feilRekkefølgeSjekker = get(),
+            eventTilOppgaveAdapter = get(),
         )
     }
 
     single {
         EventRepository(
             dataSource = get(),
+            appversjonsvakt = get(),
         )
     }
 
@@ -229,19 +292,6 @@ fun common(app: Application, config: Configuration) = module {
     single {
         EventlagerNokkeltallPrometheusCollector(
             nokkeltallRepository = get(),
-        )
-    }
-
-    single {
-        KafkaConsumerLifecycleService(
-            kafkaAivenConfig = config.getProfileAwareKafkaAivenConfig(),
-            configuration = config,
-            k9sakEventHandler = get(),
-            k9TilbakeEventHandler = get(),
-            k9PunsjEventHandler = get(),
-            k9KlageEventHandler = get(),
-            ungSakEventHandler = get(),
-            ungTilbakeEventHandler = get(),
         )
     }
 
@@ -265,12 +315,6 @@ fun common(app: Application, config: Configuration) = module {
 
     single {
         DriftsmeldingTjeneste(driftsmeldingRepository = get())
-    }
-
-    single {
-        HealthService(
-            healthChecks = get<KafkaConsumerLifecycleService>().isHealtyChecks()
-        )
     }
 
     single { FeltdefinisjonRepository(områdeRepository = get()) }
@@ -303,18 +347,13 @@ fun common(app: Application, config: Configuration) = module {
     }
 
     single {
-        StatistikkPublisher(
-            kafkaConfig = config.getProfileAwareKafkaAivenConfig(),
-            config = config
-        )
-    }
-
-    single {
         OppgavestatistikkTjeneste(
-            statistikkPublisher = get(),
+            publishere = get(),
             transactionalManager = get(),
             statistikkRepository = get(),
             pepCacheRepository = get(),
+            appversjonsvakt = get(),
+            eventRepository = get(),
         )
     }
 
@@ -351,7 +390,7 @@ fun common(app: Application, config: Configuration) = module {
         )
     }
     single {
-        AktOmrådesetup(
+        AvpOmrådesetup(
             områdeRepository = get(),
             feltdefinisjonTjeneste = get(),
             oppgavetypeTjeneste = get(),
@@ -359,7 +398,7 @@ fun common(app: Application, config: Configuration) = module {
         )
     }
     single {
-        UpyOmrådesetup(
+        UngOmrådesetup(
             områdeRepository = get(),
             feltdefinisjonTjeneste = get(),
             oppgavetypeTjeneste = get(),
@@ -376,6 +415,7 @@ fun common(app: Application, config: Configuration) = module {
             ajourholdTjeneste = get<AktivOgPartisjonertOppgaveAjourholdTjeneste>(),
             statistikkRepository = get<StatistikkRepository>(),
             feilRekkefølgeSjekker = get(),
+            appversjonsvakt = get(),
         )
     }
 
@@ -449,7 +489,8 @@ fun common(app: Application, config: Configuration) = module {
             eventRepository = get(),
             oppgaveV3Tjeneste = get(),
             eventTilOppgaveAdapter = get(),
-            transactionalManager = get()
+            transactionalManager = get(),
+            appversjonsvakt = get(),
         )
     }
 
@@ -510,7 +551,8 @@ fun common(app: Application, config: Configuration) = module {
         PepCacheService(
             pepClient = get(),
             pepCacheRepository = get(),
-            transactionalManager = get()
+            transactionalManager = get(),
+            appversjonsvakt = get(),
         )
     }
 
@@ -666,6 +708,7 @@ fun common(app: Application, config: Configuration) = module {
         UttrekkJobb(
             oppgaveQueryService = get(),
             uttrekkTjeneste = get(),
+            saksbehandlerRepository = get(),
         )
     }
 

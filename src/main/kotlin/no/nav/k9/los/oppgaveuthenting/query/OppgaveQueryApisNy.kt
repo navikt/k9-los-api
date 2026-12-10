@@ -35,6 +35,7 @@ fun Route.OppgaveQueryApisNy() {
                 call.respond(
                     oppgaveQueryService.queryForAntall(
                         QueryRequest(
+                            tilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6()),
                             område = coroutineContext.område(),
                             oppgaveQuery = oppgaveQuery,
                             fjernReserverte = false
@@ -63,6 +64,7 @@ fun Route.OppgaveQueryApisNy() {
                 call.respond(
                     oppgaveQueryService.validate(
                         QueryRequest(
+                            tilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6()),
                             område = coroutineContext.område(),
                             oppgaveQuery = call.receive()
                         )
@@ -84,7 +86,9 @@ fun Route.OppgaveQueryApisNy() {
     }) {
         requestContextService.withRequestContext(call) {
             if (pepClient.harBasisTilgang()) {
-                call.respond(oppgaveQueryService.hentAlleFelter(coroutineContext.område()))
+                val område = coroutineContext.område()
+                val queryTilgang = QueryTilgang.fraBoolean(pepClient.harTilgangTilKode6())
+                call.respond(oppgaveQueryService.hentAlleFelter(område, queryTilgang))
             } else {
                 call.respond(HttpStatusCode.Forbidden)
             }

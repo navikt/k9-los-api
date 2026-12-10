@@ -5,16 +5,25 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import kotlinx.coroutines.runBlocking
 import no.nav.k9.los.AbstractK9LosIntegrationTest
+import no.nav.k9.los.FeltType
+import no.nav.k9.los.OppgaveTestDataBuilder
+import no.nav.k9.los.infrastruktur.abac.cache.PepCache
+import no.nav.k9.los.infrastruktur.abac.cache.PepCacheRepository
+import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.lagretsok.LagretSøk
 import no.nav.k9.los.lagretsok.LagretSøkRepository
 import no.nav.k9.los.lagretsok.NyttLagretSøkRequest
+import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
+import no.nav.k9.los.saksbehandleradmin.OpprettSaksbehandler
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import no.nav.k9.los.saksbehandleradmin.TestSaksbehandlerRepository
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.koin.test.get
-import no.nav.k9.los.saksbehandleradmin.OpprettSaksbehandler
+import java.time.LocalDateTime
 
 class UttrekkJobbTest : AbstractK9LosIntegrationTest() {
 
@@ -74,5 +83,45 @@ class UttrekkJobbTest : AbstractK9LosIntegrationTest() {
         assertThat(fullførtUttrekk.feilmelding).isNull()
     }
 
-    // TODO: Lag test som faktisk returnerer resultat
+    @Test
+    fun `uttrekk for vanlig bestiller utelater kode 6 uten personbeskyttelsesfilter`() = verifiserUttrekk(kode6 = false)
+
+    @Test
+    fun `uttrekk for skjermet bestiller inneholder bare kode 6 uten personbeskyttelsesfilter`() = verifiserUttrekk(kode6 = true)
+
+    private fun verifiserUttrekk(kode6: Boolean) {
+        val bestiller = TestSaksbehandlerRepository(get(), get<OmrådeRepository>(), kode6).opprettSaksbehandler(
+            OpprettSaksbehandler(
+                områder = listOf(Områder.K9),
+                navident = "bestiller",
+                navn = "Bestiller",
+                epost = "bestiller@nav.no",
+                enhet = null,
+            )
+        )
+        val lagretSøk = LagretSøk.nyttSøk(
+            Områder.K9,
+            bestiller,
+            NyttLagretSøkRequest(
+                tittel = "Søk uten personbeskyttelsesfilter",
+                query = OppgaveQuery(emptyList(), select = listOf(EnkelSelectFelt(Områder.K9, FeltType.SAKSNUMMER.eksternId))),
+            ),
+        )
+        val saker = mapOf(false to "ORDINÆR", true to "KODE6")
+        for ((skjermet, saksnummer) in saker) {
+            val oppgave = OppgaveTestDataBuilder().medOppgaveFeltVerdi(FeltType.SAKSNUMMER, saksnummer).lagOgLagre()
+            get<TransactionalManager>().transaction { tx ->
+                get<PepCacheRepository>().lagre(
+                    PepCache(oppgave.eksternId, Områder.K9, skjermet, false, false, LocalDateTime.now()), tx,
+                )
+            }
+        }
+        val uttrekkId = uttrekkRepository.opprett(Uttrekk.opprettUttrekk(lagretSøk, bestiller.id))
+
+        uttrekkJobb.kjørUttrekk(uttrekkId)
+
+        val resultat = checkNotNull(uttrekkRepository.hentResultat(Områder.K9, "bestiller", uttrekkId))
+        assertThat(UttrekkResultatMapper.fraLagretJson(resultat).map { it.kolonner })
+            .isEqualTo(listOf(listOf(saker.getValue(kode6))))
+    }
 }

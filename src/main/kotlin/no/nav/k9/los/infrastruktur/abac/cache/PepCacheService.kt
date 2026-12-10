@@ -6,6 +6,7 @@ import io.opentelemetry.instrumentation.annotations.WithSpan
 import kotlinx.coroutines.*
 import kotliquery.TransactionalSession
 import no.nav.k9.los.infrastruktur.abac.IPepClient
+import no.nav.k9.los.infrastruktur.db.Appversjonsvakt
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
@@ -16,28 +17,28 @@ import java.time.LocalDateTime
 class PepCacheService(
     private val pepClient: IPepClient,
     private val pepCacheRepository: PepCacheRepository,
-    private val transactionalManager: TransactionalManager
+    private val transactionalManager: TransactionalManager,
+    private val appversjonsvakt: Appversjonsvakt,
 ) {
 
     @WithSpan
-    fun oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet: Duration = Duration.ofHours(23)) {
+    suspend fun oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet: Duration = Duration.ofHours(23)) {
         oppdaterCacheForOppgaverMedStatusEldreEnn(gyldighet, setOf(Oppgavestatus.VENTER, Oppgavestatus.AAPEN))
     }
 
-    private fun oppdaterCacheForOppgaverMedStatusEldreEnn(
+    private suspend fun oppdaterCacheForOppgaverMedStatusEldreEnn(
         gyldighet: Duration = Duration.ofHours(23),
         status: Set<Oppgavestatus>
     ) {
-        transactionalManager.transaction { tx ->
-            runBlocking(Dispatchers.IO) {
-                val oppgaverSomMåOppdateres = pepCacheRepository.hentOppgaverMedStatusOgPepCacheEldreEnn(
-                    tidspunkt = LocalDateTime.now() - gyldighet,
-                    antall = 1,
-                    status = status,
-                    tx
-                )
-                oppgaverSomMåOppdateres.forEach { oppgave -> oppdater(tx, oppgave) }
-            }
+        transactionalManager.transactionSuspend { tx ->
+            if (!appversjonsvakt.erAktiv(tx)) return@transactionSuspend
+            val oppgaverSomMåOppdateres = pepCacheRepository.hentOppgaverMedStatusOgPepCacheEldreEnn(
+                tidspunkt = LocalDateTime.now() - gyldighet,
+                antall = 1,
+                status = status,
+                tx
+            )
+            oppgaverSomMåOppdateres.forEach { oppgave -> oppdater(tx, oppgave) }
         }
     }
 
@@ -50,7 +51,8 @@ class PepCacheService(
             eksternId = oppgaveIdOgAktører.eksternId,
             område = oppgaveIdOgAktører.område,
             kode6 = false,
-            kode7EllerEgenAnsatt = false,
+            kode7 = false,
+            egenAnsatt = false,
             oppdatert = LocalDateTime.now()
         )
 
@@ -62,14 +64,7 @@ class PepCacheService(
     }
 
     private suspend fun PepCache.oppdater(saksnummer: String, område: Områder): PepCache {
-        val diskresjonskoder = pepClient.diskresjonskoderForSak(saksnummer, område)
-
-        val kode7ellerEgenAnsatt =
-            diskresjonskoder.contains(Diskresjonskode.KODE7) || diskresjonskoder.contains(Diskresjonskode.SKJERMET)
-        return oppdater(
-            kode6 = diskresjonskoder.contains(Diskresjonskode.KODE6),
-            kode7EllerEgenAnsatt = kode7ellerEgenAnsatt,
-        )
+        return oppdaterFra(pepClient.diskresjonskoderForSak(saksnummer, område))
     }
 
     private suspend fun PepCache.oppdater(aktører: List<String>, område: Områder): PepCache {
@@ -80,18 +75,15 @@ class PepCacheService(
                 }
             }
 
-            val diskresjonskoder = requests
-                .awaitAll()
-                .flatten()
-
-            val kode7ellerEgenAnsatt =
-                diskresjonskoder.contains(Diskresjonskode.KODE7) || diskresjonskoder.contains(Diskresjonskode.SKJERMET)
-            oppdater(
-                kode6 = diskresjonskoder.contains(Diskresjonskode.KODE6),
-                kode7EllerEgenAnsatt = kode7ellerEgenAnsatt,
-            )
+            oppdaterFra(requests.awaitAll().flatten())
         }
     }
+
+    private fun PepCache.oppdaterFra(diskresjonskoder: Collection<Diskresjonskode>): PepCache = oppdater(
+        kode6 = Diskresjonskode.KODE6 in diskresjonskoder,
+        kode7 = Diskresjonskode.KODE7 in diskresjonskoder,
+        egenAnsatt = Diskresjonskode.SKJERMET in diskresjonskoder,
+    )
 }
 
 data class PepCacheInput(

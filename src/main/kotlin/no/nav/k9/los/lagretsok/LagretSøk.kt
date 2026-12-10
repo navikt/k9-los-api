@@ -103,8 +103,11 @@ class LagretSøk private constructor(
                         FeltverdiOppgavefilter(
                             område = null,
                             kode = "personbeskyttelse",
-                            operator = EksternFeltverdiOperator.IN,
-                            verdi = listOf(if (kode6) PersonBeskyttelseType.KODE6.kode else PersonBeskyttelseType.UGRADERT.kode)
+                            operator = if (kode6) EksternFeltverdiOperator.IN else EksternFeltverdiOperator.NOT_IN,
+                            verdi = if (kode6) listOf(PersonBeskyttelseType.KODE6.kode) else listOf(
+                                PersonBeskyttelseType.KODE7.kode,
+                                PersonBeskyttelseType.EGEN_ANSATT.kode
+                            ),
                         ),
                         FeltverdiOppgavefilter(
                             område = Områder.K9,
@@ -127,8 +130,11 @@ class LagretSøk private constructor(
                         FeltverdiOppgavefilter(
                             område = null,
                             kode = "personbeskyttelse",
-                            operator = EksternFeltverdiOperator.IN,
-                            verdi = listOf(if (kode6) PersonBeskyttelseType.KODE6.kode else PersonBeskyttelseType.UGRADERT.kode)
+                            operator = if (kode6) EksternFeltverdiOperator.IN else EksternFeltverdiOperator.NOT_IN,
+                            verdi = if (kode6) listOf(PersonBeskyttelseType.KODE6.kode) else listOf(
+                                PersonBeskyttelseType.KODE7.kode,
+                                PersonBeskyttelseType.EGEN_ANSATT.kode
+                            ),
                         ),
                     ),
                     order = emptyList()

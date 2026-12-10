@@ -7,6 +7,7 @@ import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import no.nav.k9.los.kodeverk.PersonBeskyttelseType
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.Datatype
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.*
 import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.Aggregertverdi
 import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.OppgaveQueryRad
@@ -92,14 +93,21 @@ class PartisjonertOppgaveQuerySqlBuilder(
     }
 
     private var selectClause = "SELECT o.id, o.oppgave_ekstern_id, o.oppgave_ekstern_versjon, o.omrade_ekstern_id"
-    private var fromClause = """
-        FROM oppgave_v3_part o
-        LEFT JOIN oppgave_pep_cache opc ON (opc.omrade = :omrade AND o.oppgave_ekstern_id = opc.ekstern_id)
-    """.trimIndent()
+    private var fromClause = "FROM oppgave_v3_part o"
+    private var harPersonbeskyttelsefilter = false
 
     private var whereClause = "WHERE o.omrade_ekstern_id = :omrade AND o.oppgavestatus IN ($oppgavestatusPlaceholder) ${ferdigstiltDatoBetingelse("o")}"
     private val orderByClauses = mutableListOf<String>()
-    private val orderByClause get() = if (orderByClauses.isNotEmpty()) "ORDER BY " + orderByClauses.joinToString(", ") else ""
+    private val orderByClause get(): String {
+        val sortering = if (pagingClause.isNotBlank() && aggregerteFelter.isEmpty() && grupperingsFelter.isEmpty()) {
+            // Oppgave-ID gir entydig rekkefølge også ved like sorteringsverdier eller uten egen sortering,
+            // slik at offset-paginering ikke gjentar eller hopper over oppgaver når køen er uendret.
+            orderByClauses + "o.id ASC"
+        } else {
+            orderByClauses
+        }
+        return if (sortering.isNotEmpty()) "ORDER BY " + sortering.joinToString(", ") else ""
+    }
     private var groupByClause = ""
     private var pagingClause = ""
     private val grupperingsAlias = mutableMapOf<OmrådeOgKode, String>()
@@ -133,6 +141,16 @@ class PartisjonertOppgaveQuerySqlBuilder(
 
     override fun getQuery(): String {
         return "$selectClause $fromClause $whereClause $groupByClause $orderByClause $pagingClause"
+    }
+
+    override fun medTilgang(tilgang: QueryTilgang) {
+        val kode6 = when (tilgang) {
+            QueryTilgang.KUN_KODE6 -> "TRUE"
+            QueryTilgang.UTEN_KODE6 -> "FALSE"
+            QueryTilgang.SYSTEM -> return
+        }
+        fromClause += " JOIN oppgave_pep_cache opc_tilgang ON (opc_tilgang.omrade = :omrade AND o.oppgave_ekstern_id = opc_tilgang.ekstern_id)"
+        whereClause += " AND opc_tilgang.kode6 IS $kode6"
     }
 
     override fun utenReservasjoner() {
@@ -214,13 +232,27 @@ class PartisjonertOppgaveQuerySqlBuilder(
             }
 
             "personbeskyttelse" -> {
-                whereClause += " ${combineOperator.sql} " + when (feltverdier.first()) {
-                    PersonBeskyttelseType.KODE6.kode -> "opc.kode6 IS NOT FALSE"
-                    PersonBeskyttelseType.UTEN_KODE6.kode -> "opc.kode6 IS NOT TRUE"
-                    PersonBeskyttelseType.KODE7_ELLER_EGEN_ANSATT.kode -> "(opc.kode6 IS NOT TRUE AND opc.kode7_eller_egen_ansatt IS NOT FALSE)"
-                    PersonBeskyttelseType.UGRADERT.kode -> "(opc.kode6 IS NOT TRUE AND opc.kode7_eller_egen_ansatt IS NOT TRUE)"
-                    else -> throw IllegalStateException("Ukjent verdi for personbeskyttelse: ${feltverdier.first()}")
+                if (!harPersonbeskyttelsefilter) {
+                    fromClause += " LEFT JOIN oppgave_pep_cache opc ON (opc.omrade = :omrade AND o.oppgave_ekstern_id = opc.ekstern_id)"
+                    harPersonbeskyttelsefilter = true
                 }
+                val vilkår = feltverdier.map { verdi ->
+                    when (verdi) {
+                        PersonBeskyttelseType.KODE6.kode -> "opc.kode6 IS NOT FALSE"
+                        PersonBeskyttelseType.UTEN_KODE6.kode -> "opc.kode6 IS NOT TRUE"
+                        PersonBeskyttelseType.KODE7.kode -> "opc.kode7 IS TRUE"
+                        PersonBeskyttelseType.EGEN_ANSATT.kode -> "opc.egen_ansatt IS TRUE"
+                        PersonBeskyttelseType.KODE7_ELLER_EGEN_ANSATT.kode -> "(opc.kode6 IS NOT TRUE AND (opc.kode7 OR opc.egen_ansatt) IS NOT FALSE)"
+                        PersonBeskyttelseType.UGRADERT.kode -> "(opc.kode6 IS NOT TRUE AND (opc.kode7 OR opc.egen_ansatt) IS NOT TRUE)"
+                        else -> throw IllegalArgumentException("Ukjent verdi for personbeskyttelse: $verdi")
+                    }
+                }
+                val uttrykk = when (operator) {
+                    FeltverdiOperator.EQUALS, FeltverdiOperator.IN -> vilkår.joinToString(" OR ", "(", ")")
+                    FeltverdiOperator.NOT_EQUALS, FeltverdiOperator.NOT_IN -> vilkår.joinToString(" OR ", "NOT (", ")")
+                    else -> throw IllegalArgumentException("Ugyldig operator for personbeskyttelse: $operator")
+                }
+                whereClause += " ${combineOperator.sql} $uttrykk"
             }
 
             "reservasjonsnokkel" -> {

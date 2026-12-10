@@ -10,6 +10,7 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9FagsakYtelseTy
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.*
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
 import no.nav.k9.los.nøkkeltall.KodeOgNavn
@@ -85,7 +86,7 @@ class K9DagensTallService(
             add(AggregertSelectFelt(Aggregeringsfunksjon.ANTALL))
         }
         val query = OppgaveQuery(filtere = filtere, select = selectFelter)
-        val resultat = queryService.query(QueryRequest(Områder.K9,query))
+        val resultat = queryService.query(QueryRequest(QueryTilgang.SYSTEM, Områder.K9, query))
 
         return resultat.map { rad ->
             TelleRad(

@@ -28,6 +28,7 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.OppgaveNøkkelUtenOmrådeDto
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
@@ -505,7 +506,7 @@ class K9SakTilLosIT : AbstractK9LosIntegrationTest() {
                 )
             )
         }
-        return QueryRequest(Områder.K9, OppgaveQuery(filtre))
+        return QueryRequest(QueryTilgang.SYSTEM, Områder.K9, OppgaveQuery(filtre))
     }
 
     private fun querySomKunInneholder(
@@ -528,7 +529,7 @@ class K9SakTilLosIT : AbstractK9LosIntegrationTest() {
                 )
             )
         }
-        return QueryRequest(Områder.K9, OppgaveQuery(filtre))
+        return QueryRequest(QueryTilgang.SYSTEM, Områder.K9, OppgaveQuery(filtre))
     }
 }
 

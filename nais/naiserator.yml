@@ -44,9 +44,6 @@ spec:
         - id: "grafana-lgtm"
   vault:
     enabled: true
-    paths:
-      - mountPath: /var/run/secrets/nais.io/vault
-        kvPath: {{vault_kvpath}}
   webproxy: true
   kafka:
     pool: {{kafka_pool}}
@@ -87,6 +84,10 @@ spec:
   ingresses:
     - {{ingress_url}}
   env:
+    # Proxy legges i JAVA_TOOL_OPTIONS, ikke JDK_JAVA_OPTIONS som Nais anbefaler, fordi det ville overstyrt
+    # JDK_JAVA_OPTIONS fra baseimaget. JVM-en leser begge. autoInstrumentation legger -javaagent til i JAVA_TOOL_OPTIONS.
+    - name: JAVA_TOOL_OPTIONS
+      value: $(JAVA_PROXY_OPTIONS)
     - name: OPPGAVE_BASE_URI
       value: {{oppgave_base_uri}}
     - name: DB_URL
@@ -134,6 +135,10 @@ spec:
       value: k9saksbehandling.aapen-k9statistikk-sak-v2
     - name: KAFKA_AAPEN_STATISTIKK_BEHANDLING_TOPIC
       value: k9saksbehandling.aapen-k9statistikk-behandling-v2
+    - name: KAFKA_AAPEN_AVP_STATISTIKK_BEHANDLING_TOPIC
+      value: k9saksbehandling.aapen-avpstatistikk-behandling-v1
+    - name: KAFKA_AAPEN_UNG_STATISTIKK_BEHANDLING_TOPIC
+      value: k9saksbehandling.aapen-ungstatistikk-behandling-v1
     - name: KAFKA_K9SAK_TOPIC
       value: k9saksbehandling.privat-k9-produksjonsstyring-sak-v1
     - name: KAFKA_K9PUNSJ_TOPIC

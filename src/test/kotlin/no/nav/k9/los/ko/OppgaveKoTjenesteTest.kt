@@ -7,6 +7,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import no.nav.k9.los.infrastruktur.abac.Action
@@ -25,6 +26,7 @@ import no.nav.k9.los.oppgavedefinisjon.oppgavetype.Oppgavetype
 import no.nav.k9.los.oppgaveuthenting.query.Avgrensning
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
+import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import no.nav.k9.los.reservasjon.ReservasjonV3Tjeneste
@@ -41,7 +43,12 @@ import java.time.LocalDateTime
 class OppgaveKoTjenesteTest {
 
     @Test
-    fun `hentOppgaverFraKøSammendrag bruker felles builder etter pep-filtrering`() = runBlocking {
+    fun `hentOppgaverFraKøSammendrag bruker paginering og felles builder etter pep-filtrering`() = runBlocking {
+        verifiserSammendragMedPaginering(limit = 10, offset = 0)
+        verifiserSammendragMedPaginering(limit = 100, offset = 25)
+    }
+
+    private suspend fun verifiserSammendragMedPaginering(limit: Long, offset: Long) {
         val oppgaveKoRepository = mockk<OppgaveKoRepository>()
         val oppgaveQueryService = mockk<OppgaveQueryService>()
         val pepClient = mockk<IPepClient>()
@@ -92,9 +99,14 @@ class OppgaveKoTjenesteTest {
             oppgaveSammendragDtoBuilder = builder,
         )
 
-        val resultat = tjeneste.hentOppgaverFraKøSammendrag(Områder.K9, false, IdTokenLocal(), 1L, 10L, true)
+        val resultat = tjeneste.hentOppgaverFraKøSammendrag(Områder.K9, false, IdTokenLocal(), 1L, limit, true, offset)
 
         assertThat(resultat).containsExactly(sammendrag)
+        verify(exactly = 1) {
+            oppgaveQueryService.queryForOppgave(
+                QueryRequest(QueryTilgang.UTEN_KODE6, Områder.K9, kø.oppgaveQuery, true, Avgrensning(limit, offset))
+            )
+        }
         coVerify(exactly = 1) { builder.bygg(listOf(oppgave), emptyMap()) }
     }
 
@@ -138,7 +150,7 @@ class OppgaveKoTjenesteTest {
         coEvery { pepClient.harTilgangTilKode6() } returns false
         every {
             oppgaveQueryService.queryForOppgave(
-                QueryRequest(oppgaveQuery = kø.oppgaveQuery,
+                QueryRequest(tilgang = QueryTilgang.UTEN_KODE6, oppgaveQuery = kø.oppgaveQuery,
                     fjernReserverte = true,
                     avgrensning = Avgrensning.maxAntall(2),
                     område = Områder.K9,
@@ -160,7 +172,7 @@ class OppgaveKoTjenesteTest {
         assertThat(resultat.rader.mapNotNull { it["id"] }).containsExactly("SAK-2")
         coVerify(exactly = 1) {
             oppgaveQueryService.queryForOppgave(
-                QueryRequest(oppgaveQuery = kø.oppgaveQuery,
+                QueryRequest(tilgang = QueryTilgang.UTEN_KODE6, oppgaveQuery = kø.oppgaveQuery,
                     fjernReserverte = true,
                     avgrensning = Avgrensning.maxAntall(2),
                     område = Områder.K9,
