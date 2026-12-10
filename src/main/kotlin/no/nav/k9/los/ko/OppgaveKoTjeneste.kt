@@ -19,7 +19,9 @@ import no.nav.k9.los.infrastruktur.utils.Cache
 import no.nav.k9.los.infrastruktur.utils.leggTilDagerHoppOverHelg
 import no.nav.k9.los.ko.db.OppgaveKoRepository
 import no.nav.k9.los.ko.dto.NesteOppgaverFraKoDto
+import no.nav.k9.los.ko.dto.OppgaveIKøDto
 import no.nav.k9.los.ko.dto.OppgaveKo
+import no.nav.k9.los.ko.dto.OppgaverIKøDto
 import no.nav.k9.los.kodeverk.BehandlingType
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.FeltdefinisjonTjeneste
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
@@ -28,12 +30,14 @@ import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
 import no.nav.k9.los.oppgaveuthenting.query.QueryRequest
 import no.nav.k9.los.oppgaveuthenting.query.QueryTilgang
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelOrderFelt
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.reservasjon.AlleredeReservertException
 import no.nav.k9.los.reservasjon.ManglerTilgangException
 import no.nav.k9.los.reservasjon.ReservasjonV3Tjeneste
 import no.nav.k9.los.saksbehandleradmin.Saksbehandler
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import no.nav.k9.los.oppgaveuthenting.Oppgave
+import no.nav.k9.los.oppgaveuthenting.sammendrag.KodeOgNavnDto
 import no.nav.k9.los.oppgaveuthenting.sammendrag.OppgaveSammendragDto
 import no.nav.k9.los.oppgaveuthenting.sammendrag.OppgaveSammendragDtoBuilder
 import org.slf4j.LoggerFactory
@@ -101,6 +105,42 @@ class OppgaveKoTjeneste(
         return oppgaveSammendragDtoBuilder.bygg(oppgaver)
     }
 
+    @WithSpan
+    suspend fun hentOppgaverFraKøMedSorteringskolonne(
+        område: Områder,
+        kode6: Boolean,
+        idToken: IIdToken,
+        oppgaveKoId: Long,
+        avgrensning: Avgrensning,
+    ): OppgaverIKøDto {
+        val kø = oppgaveKoRepository.hent(område, kode6, oppgaveKoId)
+        val tilgang = QueryTilgang.fraBoolean(kode6)
+        val sorteringsfelt = kø.oppgaveQuery.order.firstOrNull() as? EnkelOrderFelt
+        val felt = sorteringsfelt?.let { sortering ->
+            oppgaveQueryService.hentAlleFelter(område, tilgang, medKodeverk = false).find {
+                it.område == sortering.område && it.kode == sortering.kode
+            }
+        }
+        val kandidater = oppgaveQueryService.queryForOppgaveMedFeltverdier(
+            QueryRequest(
+                tilgang = tilgang,
+                område = område,
+                oppgaveQuery = kø.oppgaveQuery.copy(
+                    select = listOfNotNull(felt?.let { EnkelSelectFelt(it.område, it.kode) }),
+                ),
+                fjernReserverte = true,
+                avgrensning = avgrensning,
+            )
+        )
+        val tilgjengelige = filtrerTilgjengeligeOppgaver(område, idToken, kø, kandidater) { it.first }
+        val sammendrag = oppgaveSammendragDtoBuilder.bygg(tilgjengelige.map { it.first })
+        val rader = sammendrag.zip(tilgjengelige) { oppgave, (_, feltverdier) ->
+            val visningsverdi = feltverdier.singleOrNull()?.verdi?.toString()
+            OppgaveIKøDto(oppgave, visningsverdi)
+        }
+        return OppgaverIKøDto(felt?.let { KodeOgNavnDto(it.kode, it.visningsnavn) }, rader)
+    }
+
     private suspend fun hentTilgjengeligeOppgaverFraKø(
         område: Områder,
         kode6: Boolean,
@@ -119,8 +159,18 @@ class OppgaveKoTjeneste(
             )
         )
 
-        val tilgjengeligeOppgaver = kandidatOppgaver.filter { pepClient.harTilgangTilOppgaveV3(område, idToken, it) }
-        val filtrertBort = kandidatOppgaver.size - tilgjengeligeOppgaver.size
+        return filtrerTilgjengeligeOppgaver(område, idToken, kø, kandidatOppgaver) { it }
+    }
+
+    private suspend fun <T> filtrerTilgjengeligeOppgaver(
+        område: Områder,
+        idToken: IIdToken,
+        kø: OppgaveKo,
+        kandidater: List<T>,
+        oppgave: (T) -> Oppgave,
+    ): List<T> {
+        val tilgjengeligeOppgaver = kandidater.filter { pepClient.harTilgangTilOppgaveV3(område, idToken, oppgave(it)) }
+        val filtrertBort = kandidater.size - tilgjengeligeOppgaver.size
         if (filtrertBort > 0) {
             log.info("Filtrerte bort {} oppgaver fra kø {} etter pepClient-kall", filtrertBort, kø.id)
         }

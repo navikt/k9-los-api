@@ -14,6 +14,7 @@ import no.nav.k9.los.oppgaveuthenting.query.dto.felter.Oppgavefelter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Aggregeringsfunksjon
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.AggregertSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
+import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.Oppgavefeltverdi
 import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.OppgaveQueryRad
 import no.nav.k9.los.oppgaveuthenting.Oppgave
 import no.nav.k9.los.oppgaveuthenting.OppgaveRepository
@@ -37,15 +38,30 @@ class OppgaveQueryService(
 
     @WithSpan
     fun queryForOppgave(tx: TransactionalSession, request: QueryRequest): List<Oppgave> {
+        return queryForOppgaveMedFeltverdier(tx, request).map { it.first }
+    }
+
+    @WithSpan
+    fun queryForOppgaveMedFeltverdier(request: QueryRequest): List<Pair<Oppgave, List<Oppgavefeltverdi>>> {
+        return using(sessionOf(datasource)) {
+            it.transaction { tx -> queryForOppgaveMedFeltverdier(tx, request) }
+        }
+    }
+
+    private fun queryForOppgaveMedFeltverdier(
+        tx: TransactionalSession,
+        request: QueryRequest,
+    ): List<Pair<Oppgave, List<Oppgavefeltverdi>>> {
         val now = LocalDateTime.now()
         val rader = oppgaveQueryRepository.query(tx, request, now)
         return rader.map { rad ->
             val oppgaveId = rad.oppgaveId
                 ?: throw IllegalStateException("OppgaveQueryRad mangler oppgaveId. Dette kan skje for aggregerte spørringer.")
-            when (oppgaveId) {
+            val oppgave = when (oppgaveId) {
                 is OppgaveV3Id -> oppgaveRepository.hentOppgaveForId(tx, oppgaveId, now)
                 is PartisjonertOppgaveId -> partisjonertOppgaveRepository.hentOppgaveForId(oppgaveId, tx)
             }
+            oppgave to rad.feltverdier
         }
     }
 
@@ -83,8 +99,8 @@ class OppgaveQueryService(
     }
 
     @WithSpan
-    fun hentAlleFelter(område: Områder, queryTilgang: QueryTilgang): List<Oppgavefelt> {
-        return oppgaveQueryRepository.hentAlleFelter(område, queryTilgang)
+    fun hentAlleFelter(område: Områder, queryTilgang: QueryTilgang, medKodeverk: Boolean = true): List<Oppgavefelt> {
+        return oppgaveQueryRepository.hentAlleFelter(område, queryTilgang, medKodeverk)
     }
 
     fun validate(request: QueryRequest): Boolean {

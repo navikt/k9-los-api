@@ -22,7 +22,10 @@ import no.nav.k9.los.KoinProfile
 import no.nav.k9.los.infrastruktur.abac.IPepClient
 import no.nav.k9.los.infrastruktur.rest.RequestContextService
 import no.nav.k9.los.infrastruktur.rest.områdeApi
+import no.nav.k9.los.ko.dto.OppgaverIKøDto
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
+import no.nav.k9.los.oppgaveuthenting.query.Avgrensning
+import no.nav.k9.los.oppgaveuthenting.sammendrag.KodeOgNavnDto
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -37,6 +40,7 @@ class OppgaveKoSaksbehandlerApisNyTest {
     private val pepClient = mockk<IPepClient>()
     private val tjeneste = mockk<OppgaveKoTjeneste>()
     private val sti = "/api/fleromrade"
+    private val oppgaveruter = listOf("oppgaver-i-koen", "oppgaver-i-koen-med-sorteringskolonne")
 
     @AfterEach
     fun stoppKoin() = stopKoin()
@@ -55,12 +59,32 @@ class OppgaveKoSaksbehandlerApisNyTest {
                 Triple("?limit=1", 1L, 0L),
                 Triple("?offset=10", 10L, 10L),
             )) {
-                assertEquals(HttpStatusCode.OK, client.get("$sti/$segment/oppgaveko/1/oppgaver-i-koen$query").status)
+                val respons = client.get("$sti/$segment/oppgaveko/1/oppgaver-i-koen$query")
+                assertEquals(HttpStatusCode.OK, respons.status)
+                assertEquals("[]", respons.bodyAsText())
                 coVerify(exactly = 1) {
                     tjeneste.hentOppgaverFraKøSammendrag(område, false, any(), 1L, limit, true, offset)
                 }
             }
         }
+    }
+
+    @Test
+    fun `ny rute returnerer sorteringskolonne også for en tom kø`() = testApplication {
+        setup()
+        coEvery { pepClient.harBasisTilgang() } returns true
+        coEvery { pepClient.harTilgangTilKode6() } returns false
+        coEvery {
+            tjeneste.hentOppgaverFraKøMedSorteringskolonne(Områder.AKTIVITETSPENGER, false, any(), 1L, Avgrensning(5, 10))
+        } returns OppgaverIKøDto(KodeOgNavnDto("mottattDato", "Mottatt dato"), emptyList())
+
+        val respons = client.get("$sti/akt/oppgaveko/1/oppgaver-i-koen-med-sorteringskolonne?limit=5&offset=10")
+
+        assertEquals(HttpStatusCode.OK, respons.status)
+        val json = ObjectMapper().readTree(respons.bodyAsText())
+        assertEquals("mottattDato", json["sorteringskolonne"]["kode"].textValue())
+        assertEquals("Mottatt dato", json["sorteringskolonne"]["navn"].textValue())
+        assertTrue(json["oppgaver"].isArray && json["oppgaver"].isEmpty)
     }
 
     @Test
@@ -73,7 +97,9 @@ class OppgaveKoSaksbehandlerApisNyTest {
             "limit=9223372036854775808", "offset=-1", "offset=abc", "offset=", "offset=1.5",
             "offset=9223372036854775808",
         )) {
-            assertEquals(HttpStatusCode.BadRequest, client.get("$sti/k9/oppgaveko/1/oppgaver-i-koen?$query").status, query)
+            for (rute in oppgaveruter) {
+                assertEquals(HttpStatusCode.BadRequest, client.get("$sti/k9/oppgaveko/1/$rute?$query").status, query)
+            }
         }
         verify { tjeneste wasNot Called }
     }
@@ -84,7 +110,9 @@ class OppgaveKoSaksbehandlerApisNyTest {
         coEvery { pepClient.harBasisTilgang() } returns false
 
         for (query in listOf("", "?limit=101&offset=-1")) {
-            assertEquals(HttpStatusCode.Forbidden, client.get("$sti/k9/oppgaveko/1/oppgaver-i-koen$query").status)
+            for (rute in oppgaveruter) {
+                assertEquals(HttpStatusCode.Forbidden, client.get("$sti/k9/oppgaveko/1/$rute$query").status)
+            }
         }
         verify { tjeneste wasNot Called }
     }
@@ -93,13 +121,15 @@ class OppgaveKoSaksbehandlerApisNyTest {
     fun `OpenAPI beskriver valgfrie parametre og ugyldige verdier`() = testApplication {
         setup()
         val spec = ObjectMapper().readTree(client.get("/openapi.json").bodyAsText())
-        val get = spec["paths"]["$sti/{omrade}/oppgaveko/{id}/oppgaver-i-koen"]["get"]
-        for (navn in listOf("limit", "offset")) {
-            val parameter = get["parameters"].single { it["name"].textValue() == navn }
-            assertEquals("query", parameter["in"].textValue())
-            assertFalse(parameter["required"].asBoolean())
+        for (rute in oppgaveruter) {
+            val get = spec["paths"]["$sti/{omrade}/oppgaveko/{id}/$rute"]["get"]
+            for (navn in listOf("limit", "offset")) {
+                val parameter = get["parameters"].single { it["name"].textValue() == navn }
+                assertEquals("query", parameter["in"].textValue())
+                assertFalse(parameter["required"].asBoolean())
+            }
+            assertTrue(get["responses"].has("400"))
         }
-        assertTrue(get["responses"].has("400"))
     }
 
     private fun TestApplicationBuilder.setup() {
