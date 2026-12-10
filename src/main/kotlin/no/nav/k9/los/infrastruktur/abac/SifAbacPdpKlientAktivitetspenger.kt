@@ -43,7 +43,7 @@ class SifAbacPdpKlientAktivitetspenger(
     override suspend fun hentTilganger(idToken: IIdToken): Tilganger =
         LosObjectMapper.instance.readValue<InnloggetAnsattUngV2Dto>(
             kall("hent-tilganger", "/api/ung/nav-ansatt/v2", idToken = idToken)
-        ).tilTilganger()
+        ).tilAktivitetspengerTilganger()
 
     override suspend fun diskresjonskoderSak(saksnummerDto: SaksnummerDto): Set<Diskresjonskode> =
         LosObjectMapper.instance.readValue<List<Diskresjonskode>>(

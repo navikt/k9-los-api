@@ -32,21 +32,6 @@ class OppgaveKoRepository(
                JOIN OMRADE o ON o.id = ko.omrade_id"""
     }
 
-    private val standardOppgaveString: String by lazy {
-        val standardOppgaveQuery = objectMapper.readValue(
-            OppgaveKoRepository::class.java.getResource("/los/standard-ko.json")!!.readText(),
-            OppgaveQuery::class.java
-        )
-        objectMapper.writeValueAsString(standardOppgaveQuery)
-    }
-    private val kode6OppgaveString: String by lazy {
-        val kode6OppgaveQuery = objectMapper.readValue(
-            OppgaveKoRepository::class.java.getResource("/los/kode6-ko.json")!!.readText(),
-            OppgaveQuery::class.java
-        )
-        objectMapper.writeValueAsString(kode6OppgaveQuery)
-    }
-
     fun hentListe(område: Områder, skjermet: Boolean, medSaksbehandlere: Boolean = true): List<OppgaveKo> {
         return using(sessionOf(datasource)) {
             it.transaction { tx ->
@@ -143,15 +128,16 @@ class OppgaveKoRepository(
                 PersonBeskyttelseType.EGEN_ANSATT.kode
             ),
         )
+        val oppgavestatus = FeltverdiOppgavefilter(
+            null,
+            "oppgavestatus",
+            EksternFeltverdiOperator.IN,
+            listOf(Oppgavestatus.AAPEN.kode)
+        )
         val oppgaveQuery = when (område) {
             Områder.K9 -> OppgaveQuery(
                 filtere = listOf(
-                    FeltverdiOppgavefilter(
-                        null,
-                        "oppgavestatus",
-                        EksternFeltverdiOperator.IN,
-                        listOf(Oppgavestatus.AAPEN.kode)
-                    ),
+                    oppgavestatus,
                     personbeskyttelse,
                     FeltverdiOppgavefilter(Områder.K9, "ytelsestype", EksternFeltverdiOperator.IN, listOf()),
                     FeltverdiOppgavefilter(Områder.K9, "liggerHosBeslutter", EksternFeltverdiOperator.IN, listOf()),
@@ -161,21 +147,13 @@ class OppgaveKoRepository(
                 )
             )
 
-            Områder.AKTIVITETSPENGER -> OppgaveQuery(
+            Områder.AKTIVITETSPENGER, Områder.UNGDOMSPROGRAMYTELSEN -> OppgaveQuery(
                 filtere = listOf(
-                    FeltverdiOppgavefilter(
-                        null,
-                        "oppgavestatus",
-                        EksternFeltverdiOperator.IN,
-                        listOf(Oppgavestatus.AAPEN.kode)
-                    ),
+                    oppgavestatus,
                     personbeskyttelse,
                 ),
-                order = listOf(
-                )
+                order = listOf()
             )
-
-            Områder.UNGDOMSPROGRAMYTELSEN -> throw IllegalArgumentException("Kan ikke opprette kø for område ${område.eksternId}")
         }
         val oppgaveKoId = tx.updateAndReturnGeneratedKey(
             queryOf(

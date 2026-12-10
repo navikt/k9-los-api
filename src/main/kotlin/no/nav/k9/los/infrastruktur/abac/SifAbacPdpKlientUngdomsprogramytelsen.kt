@@ -9,13 +9,23 @@ import no.nav.helse.dusseldorf.ktor.core.Retry
 import no.nav.helse.dusseldorf.oauth2.client.AccessTokenClient
 import no.nav.helse.dusseldorf.oauth2.client.CachedAccessTokenClient
 import no.nav.k9.los.Configuration
+import no.nav.k9.los.infrastruktur.abac.tilganger.InnloggetAnsattUngV2Dto
 import no.nav.k9.los.infrastruktur.abac.tilganger.Tilganger
 import no.nav.k9.los.infrastruktur.idtoken.IIdToken
 import no.nav.k9.los.infrastruktur.rest.NavHeaders
 import no.nav.k9.los.infrastruktur.utils.IkkeImplementertException
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
+import no.nav.sif.abac.kontrakt.abac.BeskyttetRessursActionAttributt
 import no.nav.sif.abac.kontrakt.abac.Diskresjonskode
+import no.nav.sif.abac.kontrakt.abac.ResourceType
+import no.nav.sif.abac.kontrakt.abac.dto.OperasjonDto
+import no.nav.sif.abac.kontrakt.abac.dto.PersonerOperasjonDto
+import no.nav.sif.abac.kontrakt.abac.dto.PersonerOperasjonGrupperDto
 import no.nav.sif.abac.kontrakt.abac.dto.SaksnummerDto
+import no.nav.sif.abac.kontrakt.abac.dto.SaksnummerOperasjonDto
+import no.nav.sif.abac.kontrakt.abac.dto.SaksnummerOperasjonGrupperDto
+import no.nav.sif.abac.kontrakt.abac.resultat.Tilgangsbeslutning
+import no.nav.sif.abac.kontrakt.abac.resultat.TilgangsbeslutningOgSporingshint
 import no.nav.sif.abac.kontrakt.person.AktørId
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -32,7 +42,9 @@ class SifAbacPdpKlientUngdomsprogramytelsen(
     private val cachedAccessTokenClient = CachedAccessTokenClient(accessTokenClient)
 
     override suspend fun hentTilganger(idToken: IIdToken): Tilganger =
-        throw IkkeImplementertException("Ikke implementert for ungdomsprogramytelsen")
+        LosObjectMapper.instance.readValue<InnloggetAnsattUngV2Dto>(
+            kall("hent-tilganger", "/api/ung/nav-ansatt/v2", idToken = idToken)
+        ).tilUngdomsprogramytelseTilganger()
 
     override suspend fun diskresjonskoderSak(saksnummerDto: SaksnummerDto): Set<Diskresjonskode> =
         LosObjectMapper.instance.readValue<List<Diskresjonskode>>(
@@ -45,10 +57,31 @@ class SifAbacPdpKlientUngdomsprogramytelsen(
         ).toSet()
 
     override suspend fun harTilgangTilSak(action: Action, saksnummerDto: SaksnummerDto, idToken: IIdToken): Boolean =
-        throw IkkeImplementertException("Ikke implementert for ungdomsprogramytelsen")
+        LosObjectMapper.instance.readValue<TilgangsbeslutningOgSporingshint>(
+            kall(
+                "tilgangskontroll-sak", "/api/tilgangskontroll/v2/ung/sak-sporingshint",
+                SaksnummerOperasjonDto(saksnummerDto, operasjon(action)), idToken,
+            )
+        ).tilgangsbeslutning().harTilgang()
 
     override suspend fun harTilgangTilPersoner(action: Action, aktørIder: List<AktørId>, idToken: IIdToken): Boolean =
-        throw IkkeImplementertException("Ikke implementert for ungdomsprogramytelsen")
+        LosObjectMapper.instance.readValue<Tilgangsbeslutning>(
+            kall(
+                "tilgangskontroll-personer", "/api/tilgangskontroll/v2/ung/personer",
+                PersonerOperasjonDto(aktørIder, emptyList(), operasjon(action)), idToken,
+            )
+        ).harTilgang()
+
+    private fun operasjon(action: Action) = OperasjonDto(
+        ResourceType.FAGSAK,
+        when (action) {
+            Action.read -> BeskyttetRessursActionAttributt.READ
+            Action.create -> BeskyttetRessursActionAttributt.CREATE
+            Action.update -> BeskyttetRessursActionAttributt.UPDATE
+            Action.reserver -> BeskyttetRessursActionAttributt.RESERVER
+        },
+        emptySet(),
+    )
 
     private suspend fun kall(
         operation: String,
@@ -83,7 +116,14 @@ class SifAbacPdpKlientUngdomsprogramytelsen(
         saksbehandlersIdent: String,
         saksbehandlersGrupper: Set<UUID>
     ): Boolean {
-        throw IkkeImplementertException("Ikke implementert for ungdomsprogramytelsen")
+        require(saksbehandlersIdent.matches(Regex("^[A-ZÆØÅ][0-9]{6}$"))) { "Saksbehandlers ident passer ikke med validering" }
+        require(saksnummerDto.saksnummer.isNotBlank()) { "Mangler saksnummer" }
+        return LosObjectMapper.instance.readValue<Tilgangsbeslutning>(
+            kall(
+                "tilgangskontroll-sak-grupper", "/api/tilgangskontroll/v2/ung/sak-grupper",
+                SaksnummerOperasjonGrupperDto(saksbehandlersIdent, saksbehandlersGrupper.toList(), saksnummerDto, operasjon(action)),
+            )
+        ).harTilgang()
     }
 
     override suspend fun harTilgangTilPersoner(
@@ -92,6 +132,13 @@ class SifAbacPdpKlientUngdomsprogramytelsen(
         saksbehandlersIdent: String,
         saksbehandlersGrupper: Set<UUID>
     ): Boolean {
-        throw IkkeImplementertException("Ikke implementert for ungdomsprogramytelsen")
+        require(saksbehandlersIdent.matches(Regex("^[A-ZÆØÅ][0-9]{6}$"))) { "Saksbehandlers ident passer ikke med validering" }
+        require(aktørIder.isNotEmpty()) { "Må ha minst én aktørId for å sjekke tilgang til personer" }
+        return LosObjectMapper.instance.readValue<Tilgangsbeslutning>(
+            kall(
+                "tilgangskontroll-personer-grupper", "/api/tilgangskontroll/v2/ung/personer-grupper",
+                PersonerOperasjonGrupperDto(saksbehandlersIdent, saksbehandlersGrupper.toList(), aktørIder, emptyList(), operasjon(action)),
+            )
+        ).harTilgang()
     }
 }

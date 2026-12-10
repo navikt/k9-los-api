@@ -12,6 +12,7 @@ object TestConfiguration {
         "nav.register_urls.k9_frontend_url" to "http://localhost:9000",
         "nav.register_urls.k9_punsj_frontend_url" to "http://localhost:8080",
         "nav.register_urls.aktivitetspenger_frontend_url" to "http://localhost:9005",
+        "nav.register_urls.ungdomsprogramytelsen_frontend_url" to "http://localhost:9006",
         "nav.register_urls.sif_abac_pdp_url" to "http://localhost:8913",
 
         "nav.auth.clients.size" to "1",

@@ -4,8 +4,12 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotEqualTo
+import no.nav.k9.los.kodeverk.PersonBeskyttelseType
+import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
+import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
+import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
 import no.nav.k9.los.saksbehandleradmin.Saksbehandler
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -32,6 +36,44 @@ class LagretSøkTest {
         områder = listOf(Områder.K9),
         skjermet = false,
     )
+
+    @Test
+    fun `standard lagret søk for UNG har åpne og ventende oppgaver med riktig personbeskyttelse`() {
+        val statusfilter = FeltverdiOppgavefilter(
+            område = null,
+            kode = "oppgavestatus",
+            operator = EksternFeltverdiOperator.IN,
+            verdi = listOf(Oppgavestatus.AAPEN.kode, Oppgavestatus.VENTER.kode)
+        )
+
+        val standardSøk = LagretSøk.defaultQuery(Områder.UNGDOMSPROGRAMYTELSEN, kode6 = false)
+
+        assertThat(standardSøk.filtere).isEqualTo(
+            listOf(
+                statusfilter,
+                FeltverdiOppgavefilter(
+                    område = null,
+                    kode = "personbeskyttelse",
+                    operator = EksternFeltverdiOperator.NOT_IN,
+                    verdi = listOf(PersonBeskyttelseType.KODE7.kode, PersonBeskyttelseType.EGEN_ANSATT.kode)
+                )
+            )
+        )
+        assertThat(standardSøk.order).isEqualTo(emptyList())
+
+        val kode6Søk = LagretSøk.defaultQuery(Områder.UNGDOMSPROGRAMYTELSEN, kode6 = true)
+        assertThat(kode6Søk.filtere).isEqualTo(
+            listOf(
+                statusfilter,
+                FeltverdiOppgavefilter(
+                    område = null,
+                    kode = "personbeskyttelse",
+                    operator = EksternFeltverdiOperator.IN,
+                    verdi = listOf(PersonBeskyttelseType.KODE6.kode)
+                )
+            )
+        )
+    }
 
     @Test
     fun `opprettSøk skal opprette nytt søk med riktige verdier`() {
