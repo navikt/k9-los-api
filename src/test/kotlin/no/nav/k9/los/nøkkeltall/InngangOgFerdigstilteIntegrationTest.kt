@@ -6,8 +6,11 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpBehandlendeEnhet
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypenavn
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.oppgavedefinisjon.AktivitetspengerOppgavetyper
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.kodeverk.UngOppgavetypenavn
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.nøkkeltall.avdelingsleder.inngangogferdigstilte.InngangOgFerdigstilteService
+import no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.NyeOgFerdigstilteService
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
@@ -25,7 +28,37 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class AktivitetspengerInngangOgFerdigstilteIntegrationTest : AbstractK9LosIntegrationTest() {
+class InngangOgFerdigstilteIntegrationTest : AbstractK9LosIntegrationTest() {
+    @Test
+    fun `UNG teller mottatte og lukkede behandlinger i begge nøkkeltallene`() {
+        get<UngOmrådesetup>().setup()
+        get<AvpOmrådesetup>().setup()
+        val ung = Områder.UNGDOMSPROGRAMYTELSEN
+        val ungType = UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.kode
+        val førstegang = BehandlingType.FØRSTEGANGSSØKNAD.kode
+        lagreOppgave(ungType, førstegang, mottattDagerSiden = 0, område = ung)
+        lagreOppgave(ungType, førstegang, mottattDagerSiden = 6, ferdigstiltDagerSiden = 0, område = ung)
+        lagreOppgave(ungType, førstegang, mottattDagerSiden = 8, ferdigstiltDagerSiden = 7, område = ung)
+        lagreOppgave(AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode, førstegang, mottattDagerSiden = 0, ferdigstiltDagerSiden = 0)
+
+        val avdelingsleder = get<InngangOgFerdigstilteService>()
+        val saksbehandler = get<NyeOgFerdigstilteService>()
+        runBlocking {
+            avdelingsleder.oppdaterCache(ung, this)
+            saksbehandler.oppdaterCache(ung, this)
+        }
+
+        val perioder = avdelingsleder.hentCachetVerdi(ung).tall.single().serier.values
+        assertEquals(listOf(1L, 2L, 3L, 3L), perioder.map { it.first.hovedtall.verdi })
+        assertEquals(listOf(1L, 2L, 2L, 2L), perioder.map { it.second.hovedtall.verdi })
+
+        val dagstall = saksbehandler.hentCachetVerdi(ung, "ALLE")
+        assertEquals(listOf("ALLE"), dagstall.grupper.map { it.kode })
+        assertEquals(7, dagstall.kolonner.size)
+        assertEquals(listOf(1, 0, 0, 0, 0, 0, 1), dagstall.serier.single { it.navn == "Nye" }.data)
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, 1), dagstall.serier.single { it.navn == "Ferdigstilte" }.data)
+    }
+
     @Test
     fun `inngang og ferdigstilte avgrenser område periode Nav-enhet og behandlingstype`() {
         get<AvpOmrådesetup>().setup()

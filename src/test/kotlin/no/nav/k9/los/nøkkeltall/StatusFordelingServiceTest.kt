@@ -9,6 +9,7 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypen
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.AktivitetspengerStatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.K9StatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.StatusFordelingService
+import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.UngStatusFordelingService
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
@@ -30,7 +31,7 @@ class StatusFordelingServiceTest {
     private val queryService = mockk<OppgaveQueryService>()
     private val k9 = K9StatusFordelingService(queryService)
     private val aktivitetspenger = AktivitetspengerStatusFordelingService(queryService)
-    private val service = StatusFordelingService(k9, aktivitetspenger)
+    private val service = StatusFordelingService(k9, aktivitetspenger, UngStatusFordelingService(queryService))
     private val del1 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1.kode
     private val del2 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode
 
@@ -116,6 +117,38 @@ class StatusFordelingServiceTest {
         assertSame(medKode6, service.hentVerdi(Områder.AKTIVITETSPENGER, true))
         assertSame(k9Verdi, service.hentVerdi(Områder.K9, false))
         verify { queryService wasNot Called }
+    }
+
+    @Test
+    fun `UNG viser ett samlet statuskort og skiller kode6 i spørring og cache`() {
+        val forespørsler = mutableListOf<QueryRequest>()
+        every { queryService.query(capture(forespørsler), any()) } answers {
+            when (firstArg<QueryRequest>().tilgang) {
+                QueryTilgang.UTEN_KODE6 -> listOf(
+                    rad(Oppgavestatus.AAPEN, 2), rad(Oppgavestatus.VENTER, 3), rad(Oppgavestatus.UAVKLART, 1),
+                )
+                QueryTilgang.KUN_KODE6 -> emptyList()
+                QueryTilgang.SYSTEM -> error("Statusfordeling skal bruke oppgavestyrerens tilgang")
+            }
+        }
+        val område = Områder.UNGDOMSPROGRAMYTELSEN
+        val utenKode6 = service.hentVerdi(område, false)
+        val medKode6 = service.hentVerdi(område, true)
+        val kort = utenKode6.tall.single()
+
+        assertEquals(KodeOgNavn("BEHANDLINGER", "Behandlinger"), kort.tittel)
+        assertEquals(6L, kort.bunnlinje.verdi)
+        val statuslinjer = listOf(kort.topplinje) + kort.linjer
+        assertEquals(listOf(2L, 3L, 1L), statuslinjer.map { it.verdi })
+        val statuser = listOf(Oppgavestatus.AAPEN, Oppgavestatus.VENTER, Oppgavestatus.UAVKLART).map { it.kode }
+        assertEquals(statuser, statuslinjer.map { it.kildespørring.filter("oppgavestatus").verdi.single() })
+        assertEquals(statuser, kort.bunnlinje.kildespørring.filter("oppgavestatus").verdi)
+        assertTrue(medKode6.tall.isEmpty())
+        assertSame(utenKode6, service.hentVerdi(område, false))
+        assertSame(medKode6, service.hentVerdi(område, true))
+        assertEquals(listOf(QueryTilgang.UTEN_KODE6, QueryTilgang.KUN_KODE6), forespørsler.map { it.tilgang })
+        assertTrue(forespørsler.all { it.område == område })
+        assertTrue(forespørsler.all { it.oppgaveQuery.filtere == kort.bunnlinje.kildespørring.filtere })
     }
 
     @Test

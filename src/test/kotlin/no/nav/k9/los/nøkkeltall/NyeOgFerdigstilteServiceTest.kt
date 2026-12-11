@@ -36,7 +36,7 @@ class NyeOgFerdigstilteServiceTest {
     fun `dispatcher velger riktig service for henting og oppdatering`() {
         val k9 = mockk<K9NyeOgFerdigstilteAdapter>(relaxed = true)
         val akt = mockk<AktivitetspengerNyeOgFerdigstilteService>(relaxed = true)
-        val service = NyeOgFerdigstilteService(k9, akt)
+        val service = NyeOgFerdigstilteService(k9, akt, mockk<UngNyeOgFerdigstilteService>())
         val k9Svar = NyeOgFerdigstilteResponse(null)
         val aktSvar = NyeOgFerdigstilteResponse(null, grupper = listOf(KodeOgNavn("ALLE", "Alle behandlinger")))
         every { k9.hentCachetVerdi("ALLE") } returns k9Svar

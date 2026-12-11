@@ -423,6 +423,7 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                         localSetup.initKlageoppgaver(0)
                         localSetup.initK9SakOppgaver(0)
                         localSetup.initAktivitetspengeroppgaver(0)
+                        localSetup.initUngoppgaver(0)
                     }
                 })
         }
@@ -494,7 +495,7 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 navn = "StatusFordelingOppstart",
                 prioritet = mediumPrioritet,
             ) {
-                listOf(Områder.K9, Områder.AKTIVITETSPENGER).forEach { område ->
+                Områder.entries.forEach { område ->
                     statusFordelingService.oppdaterCache(område, kode6 = false)
                 }
             }
@@ -515,6 +516,15 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 prioritet = mediumPrioritet,
             ) {
                 inngangOgFerdigstilteService.oppdaterCache(Områder.AKTIVITETSPENGER, this)
+            }
+        )
+
+        add(
+            PlanlagtJobb.Oppstart(
+                navn = "InngangOgFerdigstilteUngOppstart",
+                prioritet = mediumPrioritet,
+            ) {
+                inngangOgFerdigstilteService.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
             }
         )
 
@@ -546,13 +556,22 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
         )
 
         add(
+            PlanlagtJobb.Oppstart(
+                navn = "NyeOgFerdigstilteUngOppstart",
+                prioritet = mediumPrioritet,
+            ) {
+                nyeOgFerdigstilteOmrådeservice.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
+            }
+        )
+
+        add(
             PlanlagtJobb.TimeJobb(
                 navn = "StatusFordelingOppdaterer",
                 prioritet = lavPrioritet,
                 tidsvindu = utvidetArbeidstid,
                 minutter = (0..55 step 5).toList(),
             ) {
-                listOf(Områder.K9, Områder.AKTIVITETSPENGER).forEach { område ->
+                Områder.entries.forEach { område ->
                     statusFordelingService.oppdaterCache(område, kode6 = false)
                 }
             }
@@ -577,6 +596,17 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 minutter = listOf(0),
             ) {
                 inngangOgFerdigstilteService.oppdaterCache(Områder.AKTIVITETSPENGER, this)
+            }
+        )
+
+        add(
+            PlanlagtJobb.TimeJobb(
+                navn = "InngangOgFerdigstilteUngOppdaterer",
+                prioritet = lavPrioritet,
+                tidsvindu = Tidsvindu.alleDager(),
+                minutter = listOf(0),
+            ) {
+                inngangOgFerdigstilteService.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
             }
         )
 
@@ -610,6 +640,17 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 minutter = listOf(0),
             ) {
                 nyeOgFerdigstilteOmrådeservice.oppdaterCache(Områder.AKTIVITETSPENGER, this)
+            }
+        )
+
+        add(
+            PlanlagtJobb.TimeJobb(
+                navn = "NyeOgFerdigstilteUngOppdaterer",
+                prioritet = lavPrioritet,
+                tidsvindu = Tidsvindu.alleDager(),
+                minutter = listOf(0),
+            ) {
+                nyeOgFerdigstilteOmrådeservice.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
             }
         )
 

@@ -565,9 +565,14 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     }
 
     single {
+        no.nav.k9.los.nøkkeltall.avdelingsleder.inngangogferdigstilte.UngInngangOgFerdigstilteService(queryService = get())
+    }
+
+    single {
         no.nav.k9.los.nøkkeltall.avdelingsleder.inngangogferdigstilte.InngangOgFerdigstilteService(
             k9 = get(),
             aktivitetspenger = get(),
+            ungdomsprogramytelsen = get(),
         )
     }
 
@@ -592,7 +597,15 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     }
 
     single {
-        no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.NyeOgFerdigstilteService(k9 = get(), aktivitetspenger = get())
+        no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.UngNyeOgFerdigstilteService(queryService = get())
+    }
+
+    single {
+        no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.NyeOgFerdigstilteService(
+            k9 = get(),
+            aktivitetspenger = get(),
+            ungdomsprogramytelsen = get(),
+        )
     }
 
     single {
@@ -608,9 +621,14 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     }
 
     single {
+        no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.UngStatusFordelingService(queryService = get())
+    }
+
+    single {
         no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.StatusFordelingService(
             k9 = get(),
             aktivitetspenger = get(),
+            ungdomsprogramytelsen = get(),
         )
     }
 

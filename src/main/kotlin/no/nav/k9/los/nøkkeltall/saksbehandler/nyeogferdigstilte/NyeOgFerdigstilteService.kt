@@ -8,7 +8,8 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 class NyeOgFerdigstilteService(
     k9: K9NyeOgFerdigstilteAdapter,
     aktivitetspenger: AktivitetspengerNyeOgFerdigstilteService,
-) : OmrådeDispatcher<NyeOgFerdigstilte>(k9, aktivitetspenger) {
+    ungdomsprogramytelsen: UngNyeOgFerdigstilteService,
+) : OmrådeDispatcher<NyeOgFerdigstilte>(k9, aktivitetspenger, ungdomsprogramytelsen) {
     fun grupper(område: Områder): List<KodeOgNavn> = forOmråde(område).grupper
 
     fun hentCachetVerdi(område: Områder, gruppe: String): NyeOgFerdigstilteResponse =

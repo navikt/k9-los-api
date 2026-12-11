@@ -22,12 +22,14 @@ import org.koin.test.get
 import kotlin.test.*
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup
 
 class TestdataTjenesteTest : AbstractK9LosIntegrationTest() {
     @BeforeEach
     fun opprettOmråde() {
         get<K9Områdesetup>().setup()
         get<AvpOmrådesetup>().setup()
+        get<UngOmrådesetup>().setup()
         localSetup.initSaksbehandlere()
     }
 
