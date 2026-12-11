@@ -69,15 +69,16 @@ class AvdelingslederNøkkeltallApisTest {
         }
         every { statusFordeling.hentVerdi(any(), any()) } returns StatusFordelingResponse()
 
-        for (område in listOf("k9", "akt")) {
-            val response = client.get("$base/$område/$nøkkeltall/statusfordeling")
+        for (område in Områder.entries) {
+            val response = client.get("$base/${område.urlSegment}/$nøkkeltall/statusfordeling")
             assertEquals(HttpStatusCode.OK, response.status)
             assertTrue(ObjectMapper().readTree(response.bodyAsText()).has("tall"))
         }
 
-        assertEquals(listOf(Områder.K9, Områder.AKTIVITETSPENGER), tilgangsområder)
+        assertEquals(Områder.entries.toList(), tilgangsområder)
         verify(exactly = 1) { statusFordeling.hentVerdi(Områder.K9, false) }
         verify(exactly = 1) { statusFordeling.hentVerdi(Områder.AKTIVITETSPENGER, true) }
+        verify(exactly = 1) { statusFordeling.hentVerdi(Områder.UNGDOMSPROGRAMYTELSEN, false) }
     }
 
     @Test
@@ -85,7 +86,7 @@ class AvdelingslederNøkkeltallApisTest {
         setup()
         coEvery { pepClient.erOppgaveStyrer() } returns false
 
-        for (område in listOf("k9", "akt")) {
+        for (område in listOf("k9", "akt", "ung")) {
             for (endepunkt in endepunkter) {
                 assertEquals(HttpStatusCode.Forbidden, client.get("$base/$område/$nøkkeltall/$endepunkt").status)
             }
@@ -118,7 +119,7 @@ class AvdelingslederNøkkeltallApisTest {
     }
 
     @Test
-    fun `inngang og ferdigstilte bruker områdets tjeneste for både K9 og aktivitetspenger`() = testApplication {
+    fun `inngang og ferdigstilte bruker tjenesten for området`() = testApplication {
         setup()
         val tilgangsområder = mutableListOf<Områder>()
         coEvery { pepClient.erOppgaveStyrer() } coAnswers {
@@ -128,15 +129,17 @@ class AvdelingslederNøkkeltallApisTest {
         every { inngangOgFerdigstilte.hentCachetVerdi(any()) } returns
             InngangOgFerdigstilteResponse(null, emptyList(), emptyList(), emptyList())
 
-        for (område in listOf("k9", "akt")) {
-            assertEquals(HttpStatusCode.OK, client.get("$base/$område/$nøkkeltall/inngang-og-ferdigstilte").status)
-            assertEquals(HttpStatusCode.NotFound, client.get("$base/$område/$nøkkeltall/dagens-tall").status)
-            assertEquals(HttpStatusCode.NotFound, client.get("$base/$område/$nøkkeltall/status").status)
+        for (område in Områder.entries) {
+            val url = "$base/${område.urlSegment}/$nøkkeltall"
+            assertEquals(HttpStatusCode.OK, client.get("$url/inngang-og-ferdigstilte").status)
+            assertEquals(HttpStatusCode.NotFound, client.get("$url/dagens-tall").status)
+            assertEquals(HttpStatusCode.NotFound, client.get("$url/status").status)
         }
 
-        assertEquals(listOf(Områder.K9, Områder.AKTIVITETSPENGER), tilgangsområder)
-        verify(exactly = 1) { inngangOgFerdigstilte.hentCachetVerdi(Områder.K9) }
-        verify(exactly = 1) { inngangOgFerdigstilte.hentCachetVerdi(Områder.AKTIVITETSPENGER) }
+        assertEquals(Områder.entries.toList(), tilgangsområder)
+        for (område in Områder.entries) {
+            verify(exactly = 1) { inngangOgFerdigstilte.hentCachetVerdi(område) }
+        }
     }
 
     @Test

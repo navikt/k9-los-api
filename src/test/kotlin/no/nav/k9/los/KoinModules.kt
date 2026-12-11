@@ -12,6 +12,7 @@ import no.nav.k9.los.domeneadaptere.eventmottak.k9.punsj.K9PunsjEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.sak.K9SakEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.K9TilbakeEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventHandler
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.tilbake.UngTilbakeEventHandler
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventBeriker
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventTilOppgaveAdapter
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.HistorikkvaskTjeneste
@@ -264,6 +265,13 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
             eventRepository = get(),
             transactionalManager = get(),
             eventTilOppgaveAdapter = get()
+        )
+    }
+    single {
+        UngTilbakeEventHandler(
+            eventRepository = get(),
+            transactionalManager = get(),
+            eventTilOppgaveAdapter = get(),
         )
     }
     single {
@@ -565,9 +573,14 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     }
 
     single {
+        no.nav.k9.los.nøkkeltall.avdelingsleder.inngangogferdigstilte.UngInngangOgFerdigstilteService(queryService = get())
+    }
+
+    single {
         no.nav.k9.los.nøkkeltall.avdelingsleder.inngangogferdigstilte.InngangOgFerdigstilteService(
             k9 = get(),
             aktivitetspenger = get(),
+            ungdomsprogramytelsen = get(),
         )
     }
 
@@ -592,7 +605,15 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     }
 
     single {
-        no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.NyeOgFerdigstilteService(k9 = get(), aktivitetspenger = get())
+        no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.UngNyeOgFerdigstilteService(queryService = get())
+    }
+
+    single {
+        no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.NyeOgFerdigstilteService(
+            k9 = get(),
+            aktivitetspenger = get(),
+            ungdomsprogramytelsen = get(),
+        )
     }
 
     single {
@@ -608,9 +629,14 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
     }
 
     single {
+        no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.UngStatusFordelingService(queryService = get())
+    }
+
+    single {
         no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.StatusFordelingService(
             k9 = get(),
             aktivitetspenger = get(),
+            ungdomsprogramytelsen = get(),
         )
     }
 

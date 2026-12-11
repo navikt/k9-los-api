@@ -9,6 +9,7 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypen
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.AktivitetspengerStatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.K9StatusFordelingService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.StatusFordelingService
+import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.UngStatusFordelingService
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryService
@@ -21,6 +22,7 @@ import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.Aggregertverdi
 import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.OppgaveQueryRad
 import no.nav.k9.los.oppgaveuthenting.query.dto.resultat.Oppgavefeltverdi
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
+import no.nav.ung.kodeverk.behandling.BehandlingType
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -30,7 +32,7 @@ class StatusFordelingServiceTest {
     private val queryService = mockk<OppgaveQueryService>()
     private val k9 = K9StatusFordelingService(queryService)
     private val aktivitetspenger = AktivitetspengerStatusFordelingService(queryService)
-    private val service = StatusFordelingService(k9, aktivitetspenger)
+    private val service = StatusFordelingService(k9, aktivitetspenger, UngStatusFordelingService(queryService))
     private val del1 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1.kode
     private val del2 = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode
 
@@ -116,6 +118,59 @@ class StatusFordelingServiceTest {
         assertSame(medKode6, service.hentVerdi(Områder.AKTIVITETSPENGER, true))
         assertSame(k9Verdi, service.hentVerdi(Områder.K9, false))
         verify { queryService wasNot Called }
+    }
+
+    @Test
+    fun `UNG viser samlet kort, klager og feilutbetalinger og skiller kode6 i spørring og cache`() {
+        val forespørsler = mutableListOf<QueryRequest>()
+        every { queryService.query(capture(forespørsler), any()) } answers {
+            val request = firstArg<QueryRequest>()
+            val behandlingstyper = request.oppgaveQuery.filterOrNull("behandlingTypekode")?.verdi
+            when {
+                request.tilgang == QueryTilgang.SYSTEM -> error("Statusfordeling skal bruke oppgavestyrerens tilgang")
+                request.tilgang == QueryTilgang.KUN_KODE6 -> emptyList()
+                behandlingstyper == null -> listOf(
+                    rad(Oppgavestatus.AAPEN, 2), rad(Oppgavestatus.VENTER, 3), rad(Oppgavestatus.UAVKLART, 1),
+                )
+                BehandlingType.KLAGE.kode in behandlingstyper -> listOf(rad(Oppgavestatus.VENTER, 1))
+                else -> listOf(rad(Oppgavestatus.AAPEN, 2))
+            }
+        }
+        val område = Områder.UNGDOMSPROGRAMYTELSEN
+        val utenKode6 = service.hentVerdi(område, false)
+        val medKode6 = service.hentVerdi(område, true)
+        val kort = utenKode6.tall
+
+        assertEquals(listOf(
+            KodeOgNavn("BEHANDLINGER", "Behandlinger"),
+            KodeOgNavn("KLAGE", "Klager"),
+            KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"),
+        ), kort.map { it.tittel })
+        assertEquals(listOf(6L, 1L, 2L), kort.map { it.bunnlinje.verdi })
+        val samlet = kort.first()
+        val statuslinjer = listOf(samlet.topplinje) + samlet.linjer
+        assertEquals(listOf(2L, 3L, 1L), statuslinjer.map { it.verdi })
+        val statuser = listOf(Oppgavestatus.AAPEN, Oppgavestatus.VENTER, Oppgavestatus.UAVKLART).map { it.kode }
+        assertEquals(statuser, statuslinjer.map { it.kildespørring.filter("oppgavestatus").verdi.single() })
+        assertEquals(statuser, samlet.bunnlinje.kildespørring.filter("oppgavestatus").verdi)
+        assertEquals(listOf("venter"), kort[1].linjer.map { it.visningsnavn })
+        assertTrue(kort[2].linjer.isEmpty())
+        assertEquals(
+            listOf(BehandlingType.KLAGE.kode, BehandlingType.ANKE.kode),
+            kort[1].bunnlinje.kildespørring.filter("behandlingTypekode").verdi,
+        )
+        assertEquals(
+            listOf(BehandlingType.TILBAKEKREVING.kode, BehandlingType.REVURDERING_TILBAKEKREVING.kode),
+            kort[2].topplinje.kildespørring.filter("behandlingTypekode").verdi,
+        )
+        assertTrue(medKode6.tall.isEmpty())
+        assertSame(utenKode6, service.hentVerdi(område, false))
+        assertSame(medKode6, service.hentVerdi(område, true))
+        assertEquals(List(3) { QueryTilgang.UTEN_KODE6 } + List(3) { QueryTilgang.KUN_KODE6 }, forespørsler.map { it.tilgang })
+        assertTrue(forespørsler.all { it.område == område })
+        kort.forEachIndexed { indeks, statuskort ->
+            assertEquals(forespørsler[indeks].oppgaveQuery.filtere, statuskort.bunnlinje.kildespørring.filtere)
+        }
     }
 
     @Test

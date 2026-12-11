@@ -7,7 +7,8 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 class InngangOgFerdigstilteService(
     k9: K9InngangOgFerdigstilteService,
     aktivitetspenger: AktivitetspengerInngangOgFerdigstilteService,
-) : OmrådeDispatcher<InngangOgFerdigstilte>(k9, aktivitetspenger) {
+    ungdomsprogramytelsen: UngInngangOgFerdigstilteService,
+) : OmrådeDispatcher<InngangOgFerdigstilte>(k9, aktivitetspenger, ungdomsprogramytelsen) {
     fun hentCachetVerdi(område: Områder): InngangOgFerdigstilteResponse =
         forOmråde(område).hentCachetVerdi()
 
