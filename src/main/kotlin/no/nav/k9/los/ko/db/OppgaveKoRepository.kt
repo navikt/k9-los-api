@@ -134,27 +134,30 @@ class OppgaveKoRepository(
             EksternFeltverdiOperator.IN,
             listOf(Oppgavestatus.AAPEN.kode)
         )
-        val oppgaveQuery = when (område) {
-            Områder.K9 -> OppgaveQuery(
-                filtere = listOf(
-                    oppgavestatus,
-                    personbeskyttelse,
-                    FeltverdiOppgavefilter(Områder.K9, "ytelsestype", EksternFeltverdiOperator.IN, listOf()),
-                    FeltverdiOppgavefilter(Områder.K9, "liggerHosBeslutter", EksternFeltverdiOperator.IN, listOf()),
-                ),
-                order = listOf(
-                    EnkelOrderFelt(Områder.K9, "mottattDato", true)
-                )
-            )
+        val oppgaveQuery =
+            OppgaveQuery(
+                filtere = when (område) {
+                    Områder.K9 -> {
+                        val ytelsestype = FeltverdiOppgavefilter(
+                            Områder.K9,
+                            "ytelsestype",
+                            EksternFeltverdiOperator.IN,
+                            listOf()
+                        )
+                        val liggerHosBeslutter = FeltverdiOppgavefilter(
+                            Områder.K9,
+                            "liggerHosBeslutter",
+                            EksternFeltverdiOperator.IN,
+                            listOf()
+                        )
+                        listOf(oppgavestatus, personbeskyttelse, ytelsestype, liggerHosBeslutter)
+                    }
 
-            Områder.AKTIVITETSPENGER, Områder.UNGDOMSPROGRAMYTELSEN -> OppgaveQuery(
-                filtere = listOf(
-                    oppgavestatus,
-                    personbeskyttelse,
-                ),
-                order = listOf()
+                    Områder.AKTIVITETSPENGER, Områder.UNGDOMSPROGRAMYTELSEN -> listOf(oppgavestatus, personbeskyttelse)
+                },
+                // Forutsetter at alle områder har et felt som heter mottattDato. Må endres hvis dette ikke stemmer lenger.
+                order = listOf(EnkelOrderFelt(område, "mottattDato", true))
             )
-        }
         val oppgaveKoId = tx.updateAndReturnGeneratedKey(
             queryOf(
                 """
