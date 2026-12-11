@@ -28,6 +28,7 @@ import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventHandler
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpBehandlendeEnhet
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9FagsakYtelseType
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.kodeverk.UngBehandlendeEnhet
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import no.nav.k9.los.kodeverk.BehandlingStatus
 import no.nav.k9.los.kodeverk.BehandlingType
@@ -449,7 +450,7 @@ object localSetup : KoinComponent {
     }
 
     fun initUngoppgaver(antall: Int) {
-        if (profile != KoinProfile.LOCAL) {
+        if (!profile.kjørerUtenforNais) {
             return
         }
 
@@ -487,13 +488,45 @@ object localSetup : KoinComponent {
                 },
                 behandlingStatus = if (aksjonspunkt == null) UngBehandlingStatus.OPPRETTET.kode else UngBehandlingStatus.UTREDES.kode,
                 behandlingSteg = aksjonspunkt?.behandlingSteg?.kode,
-                behandlendeEnhet = "4416",
+                behandlendeEnhet = UngBehandlendeEnhet.NAV_TILTAK_OSLO.kode,
                 ytelseTypeKode = UngFagsakYtelseType.UNGDOMSYTELSE.kode,
                 behandlingTypeKode = UngBehandlingType.FØRSTEGANGSSØKNAD.kode,
                 opprettetBehandling = opprettet,
                 aksjonspunktTilstander = listOfNotNull(aksjonspunktTilstand),
             )
             prosesserUngSakEvent(event)
+
+            if (Random.nextBoolean()) {
+                prosesserUngSakEvent(
+                    event.copy(
+                        eventTid = event.eventTid.plusSeconds(1),
+                        eventHendelse = if (aksjonspunkt == null) {
+                            UngEventHendelse.BEHANDLINGSKONTROLL_EVENT
+                        } else {
+                            UngEventHendelse.AKSJONSPUNKT_UTFØRT
+                        },
+                        behandlingStatus = UngBehandlingStatus.AVSLUTTET.kode,
+                        behandlingSteg = UngBehandlingStegType.IVERKSETT_VEDTAK.kode,
+                        ansvarligSaksbehandlerForTotrinn = "Z123456",
+                        ansvarligBeslutterForTotrinn = "Z167457",
+                        resultatType = UngBehandlingResultatType.INNVILGET.kode,
+                        aksjonspunktTilstander = listOfNotNull(
+                            aksjonspunkt?.let {
+                                UngAksjonspunktTilstandDto(
+                                    it.kode,
+                                    UngAksjonspunktStatus.UTFØRT,
+                                    UngVenteårsak.UDEFINERT,
+                                    "Z123456",
+                                    null,
+                                    opprettet,
+                                    nå,
+                                )
+                            }
+                        ),
+                        vedtaksdato = LocalDate.now(),
+                    )
+                )
+            }
         }
     }
 
