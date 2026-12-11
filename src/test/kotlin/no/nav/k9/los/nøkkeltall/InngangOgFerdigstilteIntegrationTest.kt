@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 class InngangOgFerdigstilteIntegrationTest : AbstractK9LosIntegrationTest() {
     @Test
-    fun `UNG teller mottatte og lukkede behandlinger i begge nøkkeltallene`() {
+    fun `UNG teller mottatte og lukkede behandlinger samlet og for klager og feilutbetalinger`() {
         get<UngOmrådesetup>().setup()
         get<AvpOmrådesetup>().setup()
         val ung = Områder.UNGDOMSPROGRAMYTELSEN
@@ -39,6 +39,14 @@ class InngangOgFerdigstilteIntegrationTest : AbstractK9LosIntegrationTest() {
         lagreOppgave(ungType, førstegang, mottattDagerSiden = 0, område = ung)
         lagreOppgave(ungType, førstegang, mottattDagerSiden = 6, ferdigstiltDagerSiden = 0, område = ung)
         lagreOppgave(ungType, førstegang, mottattDagerSiden = 8, ferdigstiltDagerSiden = 7, område = ung)
+        lagreOppgave(
+            UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode, BehandlingType.KLAGE.kode,
+            mottattDagerSiden = 0, ferdigstiltDagerSiden = 0, område = ung,
+        )
+        lagreOppgave(
+            UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode, BehandlingType.TILBAKEKREVING.kode,
+            mottattDagerSiden = 10, ferdigstiltDagerSiden = 3, område = ung,
+        )
         lagreOppgave(AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode, førstegang, mottattDagerSiden = 0, ferdigstiltDagerSiden = 0)
 
         val avdelingsleder = get<InngangOgFerdigstilteService>()
@@ -48,15 +56,31 @@ class InngangOgFerdigstilteIntegrationTest : AbstractK9LosIntegrationTest() {
             saksbehandler.oppdaterCache(ung, this)
         }
 
-        val perioder = avdelingsleder.hentCachetVerdi(ung).tall.single().serier.values
-        assertEquals(listOf(1L, 2L, 3L, 3L), perioder.map { it.first.hovedtall.verdi })
-        assertEquals(listOf(1L, 2L, 2L, 2L), perioder.map { it.second.hovedtall.verdi })
+        val inngangOgFerdigstilte = avdelingsleder.hentCachetVerdi(ung)
+        assertEquals(listOf("TOTALT", "KLAGE", "FEILUTBETALING"), inngangOgFerdigstilte.undergrupper.map { it.kode })
+        val forventetPerUndergruppe = mapOf(
+            "TOTALT" to (listOf(2L, 3L, 5L, 5L) to listOf(2L, 4L, 4L, 4L)),
+            "KLAGE" to (listOf(1L, 1L, 1L, 1L) to listOf(1L, 1L, 1L, 1L)),
+            "FEILUTBETALING" to (listOf(0L, 0L, 1L, 1L) to listOf(0L, 1L, 1L, 1L)),
+        )
+        for ((undergruppe, antall) in forventetPerUndergruppe) {
+            val perioder = inngangOgFerdigstilte.tall.single { it.hovedgruppe == "ALLE" && it.undergruppe == undergruppe }.serier.values
+            assertEquals(antall.first, perioder.map { it.first.hovedtall.verdi }, undergruppe)
+            assertEquals(antall.second, perioder.map { it.second.hovedtall.verdi }, undergruppe)
+        }
 
-        val dagstall = saksbehandler.hentCachetVerdi(ung, "ALLE")
-        assertEquals(listOf("ALLE"), dagstall.grupper.map { it.kode })
-        assertEquals(7, dagstall.kolonner.size)
-        assertEquals(listOf(1, 0, 0, 0, 0, 0, 1), dagstall.serier.single { it.navn == "Nye" }.data)
-        assertEquals(listOf(0, 0, 0, 0, 0, 0, 1), dagstall.serier.single { it.navn == "Ferdigstilte" }.data)
+        val forventetPerGruppe = mapOf(
+            "ALLE" to (listOf(1, 0, 0, 0, 0, 0, 2) to listOf(0, 0, 0, 1, 0, 0, 2)),
+            "KLAGE" to (listOf(0, 0, 0, 0, 0, 0, 1) to listOf(0, 0, 0, 0, 0, 0, 1)),
+            "FEILUTBETALING" to (listOf(0, 0, 0, 0, 0, 0, 0) to listOf(0, 0, 0, 1, 0, 0, 0)),
+        )
+        for ((gruppe, antall) in forventetPerGruppe) {
+            val dagstall = saksbehandler.hentCachetVerdi(ung, gruppe)
+            assertEquals(listOf("ALLE", "KLAGE", "FEILUTBETALING"), dagstall.grupper.map { it.kode })
+            assertEquals(7, dagstall.kolonner.size)
+            assertEquals(antall.first, dagstall.serier.single { it.navn == "Nye" }.data, gruppe)
+            assertEquals(antall.second, dagstall.serier.single { it.navn == "Ferdigstilte" }.data, gruppe)
+        }
     }
 
     @Test

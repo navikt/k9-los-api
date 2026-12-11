@@ -28,7 +28,7 @@ fun Route.AvdelingslederNøkkeltallApis() {
     get("statusfordeling", {
         operationId = "hentStatusfordeling"
         summary = "Hent statusfordeling, tellingen vises som kort på toppen av siden"
-        description = "K9 har statuskort per behandlingsgruppe. Aktivitetspenger har behandlinger samlet, del 1, del 2, klager og feilutbetalinger. Ungdomsprogramytelsen har ett samlet statuskort."
+        description = "K9 har statuskort per behandlingsgruppe. Aktivitetspenger har behandlinger samlet, del 1, del 2, klager og feilutbetalinger. Ungdomsprogramytelsen har behandlinger samlet, klager og feilutbetalinger."
         response {
             HttpStatusCode.OK to { body<StatusFordelingResponse>() }
             HttpStatusCode.Forbidden to { description = "Brukeren mangler tilgang til oppgavestyring i området" }

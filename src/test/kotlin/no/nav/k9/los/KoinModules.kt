@@ -12,6 +12,7 @@ import no.nav.k9.los.domeneadaptere.eventmottak.k9.punsj.K9PunsjEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.sak.K9SakEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.K9TilbakeEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventHandler
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.tilbake.UngTilbakeEventHandler
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventBeriker
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventTilOppgaveAdapter
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.HistorikkvaskTjeneste
@@ -264,6 +265,13 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
             eventRepository = get(),
             transactionalManager = get(),
             eventTilOppgaveAdapter = get()
+        )
+    }
+    single {
+        UngTilbakeEventHandler(
+            eventRepository = get(),
+            transactionalManager = get(),
+            eventTilOppgaveAdapter = get(),
         )
     }
     single {

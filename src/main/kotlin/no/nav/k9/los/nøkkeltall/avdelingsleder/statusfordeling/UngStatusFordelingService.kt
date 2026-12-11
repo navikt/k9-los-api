@@ -1,5 +1,6 @@
 package no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling
 
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.oppgavedefinisjon.UngdomsprogramytelsenFelter
 import no.nav.k9.los.infrastruktur.utils.Cache
 import no.nav.k9.los.infrastruktur.utils.CacheObject
 import no.nav.k9.los.nøkkeltall.KodeOgNavn
@@ -14,6 +15,7 @@ import no.nav.k9.los.oppgaveuthenting.query.dto.query.EnkelSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.FeltverdiOppgavefilter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import no.nav.k9.los.oppgaveuthenting.query.mapping.EksternFeltverdiOperator
+import no.nav.ung.kodeverk.behandling.BehandlingType
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.minutes
@@ -23,6 +25,7 @@ import kotlin.time.toJavaDuration
 class UngStatusFordelingService(
     private val queryService: OppgaveQueryService,
 ) : StatusFordeling {
+    private val område = Områder.UNGDOMSPROGRAMYTELSEN
     private val cache = Cache<Boolean, StatusFordelingResponse>(2)
     private val cacheLevetid = 5.minutes.toJavaDuration()
     private val log = LoggerFactory.getLogger(UngStatusFordelingService::class.java)
@@ -38,22 +41,50 @@ class UngStatusFordelingService(
     }
 
     private fun hentFraDatabase(kode6: Boolean): StatusFordelingResponse {
+        val tilgang = QueryTilgang.fraBoolean(kode6)
+        fun behandlingstyper(vararg typer: BehandlingType) = FeltverdiOppgavefilter(
+            område, UngdomsprogramytelsenFelter.Behandling.TYPEKODE.id,
+            EksternFeltverdiOperator.IN, typer.map { it.kode },
+        )
+        val tall = listOf(
+            byggStatuskort(KodeOgNavn("BEHANDLINGER", "Behandlinger"), tilgang),
+            byggStatuskort(
+                KodeOgNavn("KLAGE", "Klager"), tilgang,
+                behandlingstyper(BehandlingType.KLAGE, BehandlingType.ANKE),
+            ),
+            byggStatuskort(
+                KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"), tilgang,
+                behandlingstyper(BehandlingType.TILBAKEKREVING, BehandlingType.REVURDERING_TILBAKEKREVING),
+            ),
+        ).filter { it.bunnlinje.verdi > 0 }
+            .map { kort -> kort.copy(linjer = kort.linjer.filter { it.verdi > 0 }) }
+
+        return StatusFordelingResponse(oppdatertTidspunkt = LocalDateTime.now(), tall = tall)
+    }
+
+    private fun byggStatuskort(
+        tittel: KodeOgNavn,
+        tilgang: QueryTilgang,
+        vararg gruppefiltre: FeltverdiOppgavefilter,
+    ): StatuskortDto {
+        val grunnfiltre = gruppefiltre.toList()
         val aktiveStatuser = FeltverdiOppgavefilter(
             null, "oppgavestatus", EksternFeltverdiOperator.IN,
             listOf(Oppgavestatus.AAPEN.kode, Oppgavestatus.VENTER.kode, Oppgavestatus.UAVKLART.kode),
         )
-        val totalspørring = OppgaveQuery(filtere = listOf(aktiveStatuser))
+        val totalfiltre = grunnfiltre + aktiveStatuser
         val resultat = queryService.query(
             QueryRequest(
-                QueryTilgang.fraBoolean(kode6),
-                Områder.UNGDOMSPROGRAMYTELSEN,
-                totalspørring.copy(
+                tilgang,
+                område,
+                OppgaveQuery(
+                    filtere = totalfiltre,
                     select = listOf(
                         EnkelSelectFelt(null, "oppgavestatus"),
                         AggregertSelectFelt(Aggregeringsfunksjon.ANTALL),
                     ),
                 ),
-            ),
+            )
         )
         val antallPerStatus = resultat.associate { rad ->
             val status = checkNotNull(rad.feltverdier.first().verdi).toString()
@@ -61,25 +92,24 @@ class UngStatusFordelingService(
             status to antall
         }
 
-        fun statuslinje(navn: String, status: Oppgavestatus): StatuslinjeDto {
-            val statusfilter = FeltverdiOppgavefilter(
-                null, "oppgavestatus", EksternFeltverdiOperator.EQUALS, listOf(status.kode),
-            )
-            return StatuslinjeDto(navn, antallPerStatus[status.kode] ?: 0L, OppgaveQuery(listOf(statusfilter)))
-        }
+        fun statuslinje(navn: String, status: Oppgavestatus) = StatuslinjeDto(
+            navn,
+            antallPerStatus[status.kode] ?: 0L,
+            OppgaveQuery(
+                grunnfiltre + FeltverdiOppgavefilter(
+                    null, "oppgavestatus", EksternFeltverdiOperator.EQUALS, listOf(status.kode),
+                )
+            ),
+        )
 
-        val kort = StatuskortDto(
-            tittel = KodeOgNavn("BEHANDLINGER", "Behandlinger"),
+        return StatuskortDto(
+            tittel = tittel,
             topplinje = statuslinje("åpne", Oppgavestatus.AAPEN),
             linjer = listOf(
                 statuslinje("venter", Oppgavestatus.VENTER),
                 statuslinje("uavklart", Oppgavestatus.UAVKLART),
-            ).filter { it.verdi > 0 },
-            bunnlinje = StatuslinjeDto("totalt", antallPerStatus.values.sum(), totalspørring),
-        )
-        return StatusFordelingResponse(
-            oppdatertTidspunkt = LocalDateTime.now(),
-            tall = listOf(kort).filter { it.bunnlinje.verdi > 0 },
+            ),
+            bunnlinje = StatuslinjeDto("totalt", antallPerStatus.values.sum(), OppgaveQuery(totalfiltre)),
         )
     }
 }

@@ -418,12 +418,16 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                     // Kan begrenses til LOCAL når testene ikke lenger er avhengige av dem.
                     localSetup.initSaksbehandlere()
                     if (configuration.koinProfile == KoinProfile.LOCAL) {
-                        localSetup.initPunsjoppgaver(0)
-                        localSetup.initTilbakeoppgaver(0)
-                        localSetup.initKlageoppgaver(0)
+                        localSetup.initK9Punsjoppgaver(0)
+                        localSetup.initK9Tilbakeoppgaver(0)
+                        localSetup.initK9Klageoppgaver(0)
                         localSetup.initK9SakOppgaver(0)
                         localSetup.initAktivitetspengeroppgaver(0)
+                        localSetup.initAktivitetspengerKlageoppgaver(0)
+                        localSetup.initAktivitetspengerTilbakeoppgaver(0)
                         localSetup.initUngoppgaver(0)
+                        localSetup.initUngKlageoppgaver(0)
+                        localSetup.initUngTilbakeoppgaver(0)
                     }
                 })
         }
