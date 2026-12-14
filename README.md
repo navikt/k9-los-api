@@ -37,6 +37,7 @@ oppgavedata via REST, men dette er p.t. sovende funksjonalitet.
   - En historikkvask vil rekjøre mappinglogikk og overskrive oppgaveverdier, og kan dermed bruke korrigert kode til å utlede nye verdier og overskrive disse.
   - Dersom oppgaveadapter oppdager at meldinger har blitt sendt inn fra fagsystem i feil rekkefølge, vil også en historikkvask bestilles for å rydde opp.
 - Oppgavestatistikksender (definert i K9Los.kt, under planlagte jobber) er en prosess som periodisk ser etter usendte oppgavedata for å sende statistikk til datavarehus.
+  - I produksjon sender jobben statistikk for støttede oppgavetyper i K9, Aktivitetspenger og Ungdomsprogramytelsen. De samme oppgavetypene kan spilles av fra start via `resendStatistikkFraStart`.
 
 # Pakkestruktur, viktige pakker
 - Los etterstreber at all logikk som er spesifikk for K9 ligger i pakken domeneadaptere.k9. Herunder ligger:

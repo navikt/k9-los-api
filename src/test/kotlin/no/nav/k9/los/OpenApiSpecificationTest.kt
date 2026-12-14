@@ -26,14 +26,15 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9Oppgavetypenav
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.kodeverk.UngOppgavetypenavn
 import no.nav.k9.los.domeneadaptere.statistikk.OppgavestatistikkTjeneste
 import no.nav.k9.los.domeneadaptere.statistikk.StatistikkApi
-import no.nav.k9.los.domeneadaptere.statistikk.StatistikkRepository
 import no.nav.k9.los.infrastruktur.abac.IPepClient
 import no.nav.k9.los.infrastruktur.rest.OmrådeUrlSegment
 import no.nav.k9.los.infrastruktur.rest.RequestContextService
 import no.nav.k9.los.infrastruktur.rest.områdeApi
+import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavetypeRepository
 import org.junit.jupiter.api.Test
 import org.koin.dsl.module
 import org.koin.ktor.plugin.KoinIsolated
+import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -90,20 +91,24 @@ class OpenApiSpecificationTest {
     }
 
     @Test
-    fun `resend statistikk viser og godtar bare aktive DVH-oppgavetyper`() = testApplication {
+    fun `resend statistikk viser og godtar DVH-oppgavetyper fra alle områder i produksjon`() = testApplication {
         val avp = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1
         val ung = UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR
+        val k9 = K9Oppgavetypenavn.SAK
         val avpKlage = AvpOppgavetypenavn.AKTIVITETSPENGERKLAGE
-        val repository = StatistikkRepository(mockk(), mockk(), aktiveOmråder = setOf(avp.område, ung.område))
+        val config = mockk<Configuration>()
+        every { config.koinProfile } returns KoinProfile.PROD
         val tjeneste = mockk<OppgavestatistikkTjeneste>()
-        every { tjeneste.slettStatistikkgrunnlag(avp) } returns Unit
+        val oppgavetyper = listOf(k9, avp, ung)
+        oppgavetyper.forEach { every { tjeneste.slettStatistikkgrunnlag(it) } returns Unit }
         val pepClient = mockk<IPepClient>()
         coEvery { pepClient.kanLeggeUtDriftsmelding() } returns true
 
         application {
             install(KoinIsolated) {
-                modules(module {
-                    single { repository }
+                modules(common(this@application, config), module {
+                    single<DataSource> { mockk() }
+                    single<OppgavetypeRepository> { mockk() }
                     single { tjeneste }
                     single { pepClient }
                     single { RequestContextService(KoinProfile.LOCAL) }
@@ -125,6 +130,8 @@ class OpenApiSpecificationTest {
         assertEquals("string", schema["type"].textValue())
         assertEquals(
             setOf(
+                k9.kode,
+                K9Oppgavetypenavn.KLAGE.kode,
                 avp.kode,
                 AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode,
                 AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE.kode,
@@ -135,13 +142,14 @@ class OpenApiSpecificationTest {
             schema["enum"].map(JsonNode::textValue).toSet(),
         )
 
-        assertEquals(HttpStatusCode.NoContent, client.get("$sti/${avp.kode.encodeURLPathPart()}").status)
+        for (oppgavetype in oppgavetyper) {
+            assertEquals(HttpStatusCode.NoContent, client.get("$sti/${oppgavetype.kode.encodeURLPathPart()}").status)
+        }
         assertEquals(HttpStatusCode.BadRequest, client.get("$sti/${avpKlage.kode}").status)
-        assertEquals(HttpStatusCode.BadRequest, client.get("$sti/${K9Oppgavetypenavn.SAK.kode}").status)
         assertEquals(HttpStatusCode.BadRequest, client.get("$sti/ukjent").status)
         coEvery { pepClient.kanLeggeUtDriftsmelding() } returns false
         assertEquals(HttpStatusCode.Forbidden, client.get("$sti/${avp.kode.encodeURLPathPart()}").status)
-        verify(exactly = 1) { tjeneste.slettStatistikkgrunnlag(any()) }
+        verify(exactly = oppgavetyper.size) { tjeneste.slettStatistikkgrunnlag(any()) }
     }
 
     private fun JsonNode.operation(path: String): JsonNode {
