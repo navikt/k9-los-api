@@ -227,8 +227,9 @@ fun Application.k9Los() {
 
         val profil = koin.get<KoinProfile>()
         if (profil.kjørerUtenforNais) {
-            api(eksponerSwagger = true)
-            if (profil == KoinProfile.LOCAL) {
+            val eksponerTestdata = profil == KoinProfile.LOCAL
+            api(eksponerSwagger = true, eksponerTestdata = eksponerTestdata)
+            if (eksponerTestdata) {
                 testdataApi(
                     TestdataTjeneste(koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
                 )
@@ -272,18 +273,25 @@ internal fun OpenApiPluginConfig.k9LosOpenApiConfig() {
             description = "Kontrakten mellom frontend og backend med flerområdestøtte."
         }
     }
+    spec("testdata") {
+        info {
+            title = "Los testdata-API"
+            description = "Generering og opprydding av testdata. Bare tilgjengelig ved lokal kjøring."
+        }
+    }
 }
 
-private fun Route.api(eksponerSwagger: Boolean) {
+private fun Route.api(eksponerSwagger: Boolean, eksponerTestdata: Boolean = false) {
     if (eksponerSwagger) {
         route("openapi.json") { openApi("frontend") }
         get("/") { call.respondRedirect("/swagger") }
         route("swagger") {
             swaggerUI(
-                mapOf(
-                    "Frontend" to "/openapi.json",
-                    "Forvaltning" to "/k9/los/api/openapi.json",
-                )
+                buildMap {
+                    put("Frontend", "/openapi.json")
+                    put("Forvaltning", "/k9/los/api/openapi.json")
+                    if (eksponerTestdata) put("Testdata", "/api/testdata/openapi.json")
+                }
             )
         }
     }
@@ -417,13 +425,6 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                     // Midlertidig for VERDIKJEDE: e2e-testene i k9-verdikjede forventer testsaksbehandlerne.
                     // Kan begrenses til LOCAL når testene ikke lenger er avhengige av dem.
                     localSetup.initSaksbehandlere()
-                    if (configuration.koinProfile == KoinProfile.LOCAL) {
-                        localSetup.initPunsjoppgaver(0)
-                        localSetup.initTilbakeoppgaver(0)
-                        localSetup.initKlageoppgaver(0)
-                        localSetup.initK9SakOppgaver(0)
-                        localSetup.initAktivitetspengeroppgaver(0)
-                    }
                 })
         }
 
@@ -494,7 +495,7 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 navn = "StatusFordelingOppstart",
                 prioritet = mediumPrioritet,
             ) {
-                listOf(Områder.K9, Områder.AKTIVITETSPENGER).forEach { område ->
+                Områder.entries.forEach { område ->
                     statusFordelingService.oppdaterCache(område, kode6 = false)
                 }
             }
@@ -515,6 +516,15 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 prioritet = mediumPrioritet,
             ) {
                 inngangOgFerdigstilteService.oppdaterCache(Områder.AKTIVITETSPENGER, this)
+            }
+        )
+
+        add(
+            PlanlagtJobb.Oppstart(
+                navn = "InngangOgFerdigstilteUngOppstart",
+                prioritet = mediumPrioritet,
+            ) {
+                inngangOgFerdigstilteService.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
             }
         )
 
@@ -546,13 +556,22 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
         )
 
         add(
+            PlanlagtJobb.Oppstart(
+                navn = "NyeOgFerdigstilteUngOppstart",
+                prioritet = mediumPrioritet,
+            ) {
+                nyeOgFerdigstilteOmrådeservice.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
+            }
+        )
+
+        add(
             PlanlagtJobb.TimeJobb(
                 navn = "StatusFordelingOppdaterer",
                 prioritet = lavPrioritet,
                 tidsvindu = utvidetArbeidstid,
                 minutter = (0..55 step 5).toList(),
             ) {
-                listOf(Områder.K9, Områder.AKTIVITETSPENGER).forEach { område ->
+                Områder.entries.forEach { område ->
                     statusFordelingService.oppdaterCache(område, kode6 = false)
                 }
             }
@@ -577,6 +596,17 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 minutter = listOf(0),
             ) {
                 inngangOgFerdigstilteService.oppdaterCache(Områder.AKTIVITETSPENGER, this)
+            }
+        )
+
+        add(
+            PlanlagtJobb.TimeJobb(
+                navn = "InngangOgFerdigstilteUngOppdaterer",
+                prioritet = lavPrioritet,
+                tidsvindu = Tidsvindu.alleDager(),
+                minutter = listOf(0),
+            ) {
+                inngangOgFerdigstilteService.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
             }
         )
 
@@ -610,6 +640,17 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 minutter = listOf(0),
             ) {
                 nyeOgFerdigstilteOmrådeservice.oppdaterCache(Områder.AKTIVITETSPENGER, this)
+            }
+        )
+
+        add(
+            PlanlagtJobb.TimeJobb(
+                navn = "NyeOgFerdigstilteUngOppdaterer",
+                prioritet = lavPrioritet,
+                tidsvindu = Tidsvindu.alleDager(),
+                minutter = listOf(0),
+            ) {
+                nyeOgFerdigstilteOmrådeservice.oppdaterCache(Områder.UNGDOMSPROGRAMYTELSEN, this)
             }
         )
 

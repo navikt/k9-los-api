@@ -53,7 +53,7 @@ class InngangOgFerdigstilteServiceTest {
     fun `dispatcher velger riktig område uten å dele cache`() {
         val k9 = mockk<K9InngangOgFerdigstilteService>()
         val aktivitetspenger = mockk<AktivitetspengerInngangOgFerdigstilteService>()
-        val service = InngangOgFerdigstilteService(k9, aktivitetspenger)
+        val service = InngangOgFerdigstilteService(k9, aktivitetspenger, mockk<UngInngangOgFerdigstilteService>())
         val k9Verdi = InngangOgFerdigstilteResponse(null, emptyList(), emptyList(), emptyList())
         val aktVerdi = InngangOgFerdigstilteResponse(LocalDateTime.now(), emptyList(), emptyList(), emptyList())
         every { k9.hentCachetVerdi() } returns k9Verdi

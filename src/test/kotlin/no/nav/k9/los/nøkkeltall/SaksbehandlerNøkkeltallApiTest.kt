@@ -56,15 +56,16 @@ class SaksbehandlerNøkkeltallApiTest {
         every { service.grupper(any()) } returns listOf(KodeOgNavn("ALLE", "Alle"))
         every { service.hentCachetVerdi(any(), "ALLE") } returns NyeOgFerdigstilteResponse(null)
 
-        for (område in listOf("k9", "akt")) {
-            val response = client.get("$sti/$område/saksbehandler/nokkeltall")
+        for (område in Områder.entries) {
+            val response = client.get("$sti/${område.urlSegment}/saksbehandler/nokkeltall")
             assertEquals(HttpStatusCode.OK, response.status)
             val body = ObjectMapper().readTree(response.bodyAsText())
             assertTrue(body.has("grupper") && body.has("kolonner") && body.has("serier"))
         }
-        assertEquals(listOf(Områder.K9, Områder.AKTIVITETSPENGER), områder)
-        verify(exactly = 1) { service.hentCachetVerdi(Områder.K9, "ALLE") }
-        verify(exactly = 1) { service.hentCachetVerdi(Områder.AKTIVITETSPENGER, "ALLE") }
+        assertEquals(Områder.entries.toList(), områder)
+        for (område in Områder.entries) {
+            verify(exactly = 1) { service.hentCachetVerdi(område, "ALLE") }
+        }
         coVerify(exactly = 0) { pepClient.erOppgaveStyrer() }
     }
 
@@ -98,9 +99,10 @@ class SaksbehandlerNøkkeltallApiTest {
         setup()
         coEvery { pepClient.harBasisTilgang() } returns false
 
-        for (område in listOf("k9", "akt")) {
-            assertEquals(HttpStatusCode.Forbidden, client.get("$sti/$område/saksbehandler/nokkeltall").status)
-            assertEquals(HttpStatusCode.Forbidden, client.get("$sti/$område/saksbehandler/nokkeltall?gruppe=UKJENT").status)
+        for (område in Områder.entries) {
+            val url = "$sti/${område.urlSegment}/saksbehandler/nokkeltall"
+            assertEquals(HttpStatusCode.Forbidden, client.get(url).status)
+            assertEquals(HttpStatusCode.Forbidden, client.get("$url?gruppe=UKJENT").status)
         }
         verify { service wasNot Called }
     }

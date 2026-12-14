@@ -6,7 +6,8 @@ import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 class StatusFordelingService(
     k9: K9StatusFordelingService,
     aktivitetspenger: AktivitetspengerStatusFordelingService,
-) : OmrådeDispatcher<StatusFordeling>(k9, aktivitetspenger) {
+    ungdomsprogramytelsen: UngStatusFordelingService,
+) : OmrådeDispatcher<StatusFordeling>(k9, aktivitetspenger, ungdomsprogramytelsen) {
     fun hentVerdi(område: Områder, kode6: Boolean): StatusFordelingResponse =
         forOmråde(område).hentVerdi(kode6)
 

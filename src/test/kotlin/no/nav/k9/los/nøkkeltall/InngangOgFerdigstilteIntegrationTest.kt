@@ -6,8 +6,11 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpBehandlendeEnhet
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypenavn
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.oppgavedefinisjon.AktivitetspengerOppgavetyper
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.kodeverk.UngOppgavetypenavn
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.nøkkeltall.avdelingsleder.inngangogferdigstilte.InngangOgFerdigstilteService
+import no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.NyeOgFerdigstilteService
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
@@ -25,7 +28,61 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class AktivitetspengerInngangOgFerdigstilteIntegrationTest : AbstractK9LosIntegrationTest() {
+class InngangOgFerdigstilteIntegrationTest : AbstractK9LosIntegrationTest() {
+    @Test
+    fun `UNG teller mottatte og lukkede behandlinger samlet og for klager og feilutbetalinger`() {
+        get<UngOmrådesetup>().setup()
+        get<AvpOmrådesetup>().setup()
+        val ung = Områder.UNGDOMSPROGRAMYTELSEN
+        val ungType = UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR.kode
+        val førstegang = BehandlingType.FØRSTEGANGSSØKNAD.kode
+        lagreOppgave(ungType, førstegang, mottattDagerSiden = 0, område = ung)
+        lagreOppgave(ungType, førstegang, mottattDagerSiden = 6, ferdigstiltDagerSiden = 0, område = ung)
+        lagreOppgave(ungType, førstegang, mottattDagerSiden = 8, ferdigstiltDagerSiden = 7, område = ung)
+        lagreOppgave(
+            UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode, BehandlingType.KLAGE.kode,
+            mottattDagerSiden = 0, ferdigstiltDagerSiden = 0, område = ung,
+        )
+        lagreOppgave(
+            UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode, BehandlingType.TILBAKEKREVING.kode,
+            mottattDagerSiden = 10, ferdigstiltDagerSiden = 3, område = ung,
+        )
+        lagreOppgave(AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode, førstegang, mottattDagerSiden = 0, ferdigstiltDagerSiden = 0)
+
+        val avdelingsleder = get<InngangOgFerdigstilteService>()
+        val saksbehandler = get<NyeOgFerdigstilteService>()
+        runBlocking {
+            avdelingsleder.oppdaterCache(ung, this)
+            saksbehandler.oppdaterCache(ung, this)
+        }
+
+        val inngangOgFerdigstilte = avdelingsleder.hentCachetVerdi(ung)
+        assertEquals(listOf("TOTALT", "KLAGE", "FEILUTBETALING"), inngangOgFerdigstilte.undergrupper.map { it.kode })
+        val forventetPerUndergruppe = mapOf(
+            "TOTALT" to (listOf(2L, 3L, 5L, 5L) to listOf(2L, 4L, 4L, 4L)),
+            "KLAGE" to (listOf(1L, 1L, 1L, 1L) to listOf(1L, 1L, 1L, 1L)),
+            "FEILUTBETALING" to (listOf(0L, 0L, 1L, 1L) to listOf(0L, 1L, 1L, 1L)),
+        )
+        for ((undergruppe, antall) in forventetPerUndergruppe) {
+            val perioder = inngangOgFerdigstilte.tall.single { it.hovedgruppe == "ALLE" && it.undergruppe == undergruppe }.serier.values
+            assertEquals(antall.first, perioder.map { it.first.hovedtall.verdi }, undergruppe)
+            assertEquals(antall.second, perioder.map { it.second.hovedtall.verdi }, undergruppe)
+        }
+
+        val forventetPerGruppe = mapOf(
+            "ALLE" to (listOf(1, 0, 0, 0, 0, 0, 2) to listOf(0, 0, 0, 1, 0, 0, 2)),
+            "KLAGE" to (listOf(0, 0, 0, 0, 0, 0, 1) to listOf(0, 0, 0, 0, 0, 0, 1)),
+            "FEILUTBETALING" to (listOf(0, 0, 0, 0, 0, 0, 0) to listOf(0, 0, 0, 1, 0, 0, 0)),
+        )
+        for ((gruppe, antall) in forventetPerGruppe) {
+            val dagstall = saksbehandler.hentCachetVerdi(ung, gruppe)
+            assertEquals(listOf("ALLE", "KLAGE", "FEILUTBETALING"), dagstall.grupper.map { it.kode })
+            assertEquals(7, dagstall.kolonner.size)
+            assertEquals(antall.first, dagstall.serier.single { it.navn == "Nye" }.data, gruppe)
+            assertEquals(antall.second, dagstall.serier.single { it.navn == "Ferdigstilte" }.data, gruppe)
+        }
+    }
+
     @Test
     fun `inngang og ferdigstilte avgrenser område periode Nav-enhet og behandlingstype`() {
         get<AvpOmrådesetup>().setup()

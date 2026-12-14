@@ -13,7 +13,6 @@ import no.nav.k9.kodeverk.behandling.aksjonspunkt.AksjonspunktStatus
 import no.nav.k9.kodeverk.behandling.aksjonspunkt.Venteårsak
 import no.nav.k9.kodeverk.uttak.SøknadÅrsak
 import no.nav.k9.los.KoinProfile
-import no.nav.k9.los.domeneadaptere.eventlager.EventNøkkel
 import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
 import no.nav.k9.los.domeneadaptere.eventmottak.EventHendelse
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.klage.K9KlageEventDto
@@ -27,9 +26,12 @@ import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.K9TilbakeEventDto
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.K9TilbakeEventHandler
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventHandler
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventTilOppgaveAdapter
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.tilbake.TilbakeAksjonspunkt
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.tilbake.UngTilbakeEventDto
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.tilbake.UngTilbakeEventHandler
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpBehandlendeEnhet
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9FagsakYtelseType
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.kodeverk.UngBehandlendeEnhet
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import no.nav.k9.los.kodeverk.BehandlingStatus
 import no.nav.k9.los.kodeverk.BehandlingType
@@ -41,11 +43,13 @@ import no.nav.k9.sak.typer.JournalpostId
 import no.nav.k9.sak.typer.Periode
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
 import javax.sql.DataSource
 import kotlin.random.Random
+import no.nav.k9.los.kodeverk.AksjonspunktStatus as LosAksjonspunktStatus
 import no.nav.ung.kodeverk.Fagsystem as UngFagsystem
 import no.nav.ung.kodeverk.behandling.BehandlingResultatType as UngBehandlingResultatType
 import no.nav.ung.kodeverk.behandling.BehandlingStatus as UngBehandlingStatus
@@ -66,7 +70,7 @@ object localSetup : KoinComponent {
     private val sakEventHandler: K9SakEventHandler by inject()
     private val klageEventHandler: K9KlageEventHandler by inject()
     private val ungSakEventHandler: UngSakEventHandler by inject()
-    private val eventTilOppgaveAdapter: EventTilOppgaveAdapter by inject()
+    private val ungTilbakeEventHandler: UngTilbakeEventHandler by inject()
     private val profile: KoinProfile by inject()
     private val dataSource: DataSource by inject()
 
@@ -89,29 +93,18 @@ object localSetup : KoinComponent {
                         saksbehandlerfelter
                     ).map { row -> row.long("id") }.asSingle
                 )
-                tx.run(
-                    queryOf(
-                        """
-                        insert into saksbehandler_omrade(saksbehandler_id, omrade_id)
-                        values (:saksbehandler_id, (select id from omrade where ekstern_id = :omrade))
-                        on conflict do nothing
-                     """,
-                        mapOf("saksbehandler_id" to saksbehandlerId, "omrade" to Områder.K9.eksternId)
-                    ).asExecute
-                )
-                tx.run(
-                    queryOf(
-                        """
-                        insert into saksbehandler_omrade(saksbehandler_id, omrade_id)
-                        values (:saksbehandler_id, (select id from omrade where ekstern_id = :omrade))
-                        on conflict do nothing
-                     """,
-                        mapOf(
-                            "saksbehandler_id" to saksbehandlerId,
-                            "omrade" to Områder.AKTIVITETSPENGER.eksternId
-                        )
-                    ).asExecute
-                )
+                Områder.entries.forEach { område ->
+                    tx.run(
+                        queryOf(
+                            """
+                            insert into saksbehandler_omrade(saksbehandler_id, omrade_id)
+                            values (:saksbehandler_id, (select id from omrade where ekstern_id = :omrade))
+                            on conflict do nothing
+                            """,
+                            mapOf("saksbehandler_id" to saksbehandlerId, "omrade" to område.eksternId)
+                        ).asExecute
+                    )
+                }
             }
         }
     }
@@ -248,7 +241,7 @@ object localSetup : KoinComponent {
         }
     }
 
-    fun initKlageoppgaver(antall: Int) {
+    fun initK9Klageoppgaver(antall: Int) {
         if (profile.kjørerUtenforNais) {
             for (i in 0..<antall) {
                 val event = K9KlageEventDto(
@@ -293,7 +286,7 @@ object localSetup : KoinComponent {
         }
     }
 
-    fun initTilbakeoppgaver(antall: Int) {
+    fun initK9Tilbakeoppgaver(antall: Int) {
         if (profile.kjørerUtenforNais) {
             for (i in 0..<antall) {
                 val event = K9TilbakeEventDto(
@@ -324,7 +317,7 @@ object localSetup : KoinComponent {
         }
     }
 
-    fun initPunsjoppgaver(antall: Int) {
+    fun initK9Punsjoppgaver(antall: Int) {
         if (profile.kjørerUtenforNais) {
             for (i in 0..<antall) {
                 punsjEventHandler.prosesser(
@@ -462,18 +455,243 @@ object localSetup : KoinComponent {
         }
     }
 
+    fun initUngoppgaver(antall: Int) {
+        if (!profile.kjørerUtenforNais) {
+            return
+        }
+
+        val aksjonspunkter = listOf(
+            UngAksjonspunktDefinisjon.KONTROLLER_INNTEKT,
+            UngAksjonspunktDefinisjon.AUTO_SATT_PÅ_VENT_RAPPORTERINGSFRIST,
+            null,
+        )
+        val nå = LocalDateTime.now()
+        for (i in 0..<antall) {
+            val opprettet = nå.minusDays(Random.nextLong(3, 40))
+            val aksjonspunkt = aksjonspunkter[i % aksjonspunkter.size]
+            val aksjonspunktTilstand = aksjonspunkt?.let {
+                val autopunkt = it.erAutopunkt()
+                UngAksjonspunktTilstandDto(
+                    it.kode,
+                    UngAksjonspunktStatus.OPPRETTET,
+                    if (autopunkt) UngVenteårsak.VENT_INNTEKT_RAPPORTERINGSFRIST else UngVenteårsak.UDEFINERT,
+                    null,
+                    if (autopunkt) nå.plusDays(14) else null,
+                    opprettet,
+                    opprettet,
+                )
+            }
+            val event = UngSakEventDto(
+                eksternId = UUID.randomUUID(),
+                fagsystem = UngFagsystem.UNG_SAK,
+                saksnummer = "UPY" + Random.nextLong(100_000_000, 1_000_000_000),
+                aktørId = Random.nextLong(1_000_000_000_000, 9_000_000_000_000).toString(),
+                eventTid = nå.minusSeconds((antall - i).toLong()),
+                eventHendelse = if (aksjonspunkt == null) {
+                    UngEventHendelse.BEHANDLINGSKONTROLL_EVENT
+                } else {
+                    UngEventHendelse.AKSJONSPUNKT_OPPRETTET
+                },
+                behandlingStatus = if (aksjonspunkt == null) UngBehandlingStatus.OPPRETTET.kode else UngBehandlingStatus.UTREDES.kode,
+                behandlingSteg = aksjonspunkt?.behandlingSteg?.kode,
+                behandlendeEnhet = UngBehandlendeEnhet.NAV_TILTAK_OSLO.kode,
+                ytelseTypeKode = UngFagsakYtelseType.UNGDOMSYTELSE.kode,
+                behandlingTypeKode = UngBehandlingType.FØRSTEGANGSSØKNAD.kode,
+                opprettetBehandling = opprettet,
+                aksjonspunktTilstander = listOfNotNull(aksjonspunktTilstand),
+            )
+            prosesserUngSakEvent(event)
+
+            if (Random.nextBoolean()) {
+                prosesserUngSakEvent(
+                    event.copy(
+                        eventTid = event.eventTid.plusSeconds(1),
+                        eventHendelse = if (aksjonspunkt == null) {
+                            UngEventHendelse.BEHANDLINGSKONTROLL_EVENT
+                        } else {
+                            UngEventHendelse.AKSJONSPUNKT_UTFØRT
+                        },
+                        behandlingStatus = UngBehandlingStatus.AVSLUTTET.kode,
+                        behandlingSteg = UngBehandlingStegType.IVERKSETT_VEDTAK.kode,
+                        ansvarligSaksbehandlerForTotrinn = "Z123456",
+                        ansvarligBeslutterForTotrinn = "Z167457",
+                        resultatType = UngBehandlingResultatType.INNVILGET.kode,
+                        aksjonspunktTilstander = listOfNotNull(
+                            aksjonspunkt?.let {
+                                UngAksjonspunktTilstandDto(
+                                    it.kode,
+                                    UngAksjonspunktStatus.UTFØRT,
+                                    UngVenteårsak.UDEFINERT,
+                                    "Z123456",
+                                    null,
+                                    opprettet,
+                                    nå,
+                                )
+                            }
+                        ),
+                        vedtaksdato = LocalDate.now(),
+                    )
+                )
+            }
+        }
+    }
+
     /**
-     * UngSakEventHandler lagrer kun eventet, så oppgaven må mappes eksplisitt her
-     * i stedet for å vente på oppgavevaktmesteren.
+     * Mottaket støtter ikke klage og anke for aktivitetspenger ennå (se EventTilOppgave.kt).
+     * Eventene lagres, men blir ikke til oppgaver før det er på plass.
      */
+    fun initAktivitetspengerKlageoppgaver(antall: Int) {
+        lagKlageoppgaver(antall, UngFagsakYtelseType.AKTIVITETSPENGER, ::tilfeldigAvpEnhet)
+    }
+
+    fun initAktivitetspengerTilbakeoppgaver(antall: Int) {
+        lagUngTilbakeoppgaver(antall, UngFagsakYtelseType.AKTIVITETSPENGER, ::tilfeldigAvpEnhet)
+    }
+
+    fun initUngKlageoppgaver(antall: Int) {
+        lagKlageoppgaver(antall, UngFagsakYtelseType.UNGDOMSYTELSE) { UngBehandlendeEnhet.NAV_TILTAK_OSLO.kode }
+    }
+
+    fun initUngTilbakeoppgaver(antall: Int) {
+        lagUngTilbakeoppgaver(antall, UngFagsakYtelseType.UNGDOMSYTELSE) { UngBehandlendeEnhet.NAV_TILTAK_OSLO.kode }
+    }
+
+    private fun tilfeldigAvpEnhet(): String =
+        AvpBehandlendeEnhet.entries.filter { it != AvpBehandlendeEnhet.UKJENT }.random().kode
+
+    private fun lagKlageoppgaver(antall: Int, ytelse: UngFagsakYtelseType, behandlendeEnhet: () -> String) {
+        if (!profile.kjørerUtenforNais) {
+            return
+        }
+
+        val aksjonspunkter = listOf(
+            UngAksjonspunktDefinisjon.VURDERING_AV_FORMKRAV_KLAGE_VEDTAKSINSTANS,
+            UngAksjonspunktDefinisjon.MANUELL_VURDERING_AV_KLAGE_VEDTAKSINSTANS,
+        )
+        val nå = LocalDateTime.now()
+        for (i in 0..<antall) {
+            val opprettet = nå.minusDays(Random.nextLong(0, 40))
+            val aksjonspunkt = aksjonspunkter[i % aksjonspunkter.size]
+            val behandlingType = if (i % 5 == 4) UngBehandlingType.ANKE else UngBehandlingType.KLAGE
+            val event = UngSakEventDto(
+                eksternId = UUID.randomUUID(),
+                fagsystem = UngFagsystem.UNG_SAK,
+                saksnummer = ytelse.saksnummerprefiks() + Random.nextLong(100_000_000, 1_000_000_000),
+                aktørId = Random.nextLong(1_000_000_000_000, 9_000_000_000_000).toString(),
+                eventTid = nå.minusSeconds((antall - i).toLong()),
+                eventHendelse = UngEventHendelse.AKSJONSPUNKT_OPPRETTET,
+                behandlingStatus = UngBehandlingStatus.UTREDES.kode,
+                behandlingSteg = aksjonspunkt.behandlingSteg.kode,
+                behandlendeEnhet = behandlendeEnhet(),
+                resultatType = UngBehandlingResultatType.IKKE_FASTSATT.kode,
+                ytelseTypeKode = ytelse.kode,
+                behandlingTypeKode = behandlingType.kode,
+                opprettetBehandling = opprettet,
+                aksjonspunktTilstander = listOf(
+                    UngAksjonspunktTilstandDto(
+                        aksjonspunkt.kode,
+                        UngAksjonspunktStatus.OPPRETTET,
+                        UngVenteårsak.UDEFINERT,
+                        null,
+                        null,
+                        opprettet,
+                        opprettet,
+                    )
+                ),
+            )
+            prosesserUngSakEvent(event)
+
+            if (Random.nextBoolean()) {
+                prosesserUngSakEvent(
+                    event.copy(
+                        eventTid = event.eventTid.plusSeconds(1),
+                        eventHendelse = UngEventHendelse.AKSJONSPUNKT_UTFØRT,
+                        behandlingStatus = UngBehandlingStatus.AVSLUTTET.kode,
+                        behandlingSteg = UngBehandlingStegType.IVERKSETT_VEDTAK.kode,
+                        ansvarligSaksbehandlerForTotrinn = "Z123456",
+                        ansvarligBeslutterForTotrinn = "Z167457",
+                        resultatType = UngBehandlingResultatType.KLAGE_YTELSESVEDTAK_STADFESTET.kode,
+                        aksjonspunktTilstander = listOf(
+                            UngAksjonspunktTilstandDto(
+                                aksjonspunkt.kode,
+                                UngAksjonspunktStatus.UTFØRT,
+                                UngVenteårsak.UDEFINERT,
+                                "Z123456",
+                                null,
+                                opprettet,
+                                nå,
+                            )
+                        ),
+                        vedtaksdato = LocalDate.now(),
+                    )
+                )
+            }
+        }
+    }
+
+    private fun lagUngTilbakeoppgaver(antall: Int, ytelse: UngFagsakYtelseType, behandlendeEnhet: () -> String) {
+        if (!profile.kjørerUtenforNais) {
+            return
+        }
+
+        val nå = LocalDateTime.now()
+        for (i in 0..<antall) {
+            val opprettet = nå.minusDays(Random.nextLong(0, 40))
+            val venter = i % 3 == 2
+            val aksjonspunkt = if (venter) TilbakeAksjonspunkt.VENT_PA_GRUNNLAG else TilbakeAksjonspunkt.VURDER_TILBAKEKREVING
+            val event = UngTilbakeEventDto(
+                eksternId = UUID.randomUUID(),
+                fagsystem = Fagsystem.UNGTILBAKE.kode,
+                saksnummer = ytelse.saksnummerprefiks() + Random.nextLong(100_000_000, 1_000_000_000),
+                aktørId = Random.nextLong(1_000_000_000_000, 9_000_000_000_000).toString(),
+                eventTid = nå.minusSeconds((antall - i).toLong()),
+                eventHendelse = EventHendelse.AKSJONSPUNKT_OPPRETTET,
+                behandlingStatus = BehandlingStatus.UTREDES.kode,
+                behandlendeEnhet = behandlendeEnhet(),
+                ytelseTypeKode = ytelse.kode,
+                behandlingTypeKode = if (i % 4 == 3) {
+                    UngBehandlingType.REVURDERING_TILBAKEKREVING.kode
+                } else {
+                    UngBehandlingType.TILBAKEKREVING.kode
+                },
+                opprettetBehandling = opprettet,
+                aksjonspunktKoderMedStatusListe = mapOf(aksjonspunkt.kode to LosAksjonspunktStatus.OPPRETTET.kode),
+                førsteFeilutbetaling = LocalDate.now().minusDays(Random.nextLong(30, 200)),
+                feilutbetaltBeløp = BigDecimal(Random.nextLong(1000, 20000)),
+            )
+            prosesserUngTilbakeEvent(event)
+
+            if (!venter && Random.nextBoolean()) {
+                prosesserUngTilbakeEvent(
+                    event.copy(
+                        eventTid = event.eventTid.plusSeconds(1),
+                        eventHendelse = EventHendelse.AKSJONSPUNKT_UTFØRT,
+                        behandlingStatus = BehandlingStatus.AVSLUTTET.kode,
+                        aksjonspunktKoderMedStatusListe = mapOf(aksjonspunkt.kode to LosAksjonspunktStatus.UTFØRT.kode),
+                        ansvarligSaksbehandlerIdent = "Z123456",
+                        ansvarligBeslutterIdent = "Z167457",
+                    )
+                )
+            }
+        }
+    }
+
+    private fun UngFagsakYtelseType.saksnummerprefiks() =
+        if (this == UngFagsakYtelseType.AKTIVITETSPENGER) "AKT" else "UPY"
+
+    private fun prosesserUngTilbakeEvent(event: UngTilbakeEventDto) {
+        ungTilbakeEventHandler.prosesser(
+            eksternId = event.eksternId.toString(),
+            eksternVersjon = event.eventTid.toString(),
+            event = LosObjectMapper.instance.writeValueAsString(event),
+        )
+    }
+
     private fun prosesserUngSakEvent(event: UngSakEventDto) {
         ungSakEventHandler.prosesser(
             eksternId = event.eksternId.toString(),
             eksternVersjon = event.eventTid.toString(),
             event = LosObjectMapper.instance.writeValueAsString(event),
-        )
-        eventTilOppgaveAdapter.oppdaterOppgaveForEksternId(
-            EventNøkkel(Fagsystem.UNGSAK, event.eksternId.toString())
         )
     }
 }
