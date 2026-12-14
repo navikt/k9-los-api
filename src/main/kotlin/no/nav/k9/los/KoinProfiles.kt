@@ -92,7 +92,6 @@ import no.nav.k9.los.saksbehandleradmin.SaksbehandlerAdminTjeneste
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import no.nav.k9.los.sisteoppgaver.SisteOppgaverRepository
 import no.nav.k9.los.sisteoppgaver.SisteOppgaverTjeneste
-import no.nav.k9.los.søkeboks.K9SøkeboksTjeneste
 import no.nav.k9.los.søkeboks.Oppgavesøkere
 import no.nav.k9.los.søkeboks.SøkeboksTjeneste
 import no.nav.k9.los.søkeboks.aktivitetspenger.AktivitetspengerOppgavesøk
@@ -567,14 +566,6 @@ fun common(app: Application, config: Configuration) = module {
             oppgaveQueryService = get(),
             oppgaveKoRepository = get(),
             transactionalManager = get()
-        )
-    }
-
-    single {
-        K9SøkeboksTjeneste(
-            queryService = get(),
-            pdlService = get(),
-            pepClient = get(),
         )
     }
 
