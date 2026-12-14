@@ -217,11 +217,7 @@ fun common(app: Application, config: Configuration) = module {
         StatistikkRepository(
             dataSource = get(),
             oppgavetypeRepository = get(),
-            aktiveOmråder = if (config.koinProfile == PROD) {
-                setOf(Områder.K9)
-            } else {
-                Områder.entries.toSet()
-            },
+            aktiveOmråder = Områder.entries.toSet(),
         )
     }
 
