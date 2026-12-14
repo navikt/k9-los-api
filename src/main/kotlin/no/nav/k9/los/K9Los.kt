@@ -423,10 +423,12 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                         localSetup.initK9Klageoppgaver(0)
                         localSetup.initK9SakOppgaver(0)
                         localSetup.initAktivitetspengeroppgaver(0)
-                        localSetup.initAktivitetspengerKlageoppgaver(0)
+                        // Ikke støttet inntil videre
+                        // localSetup.initAktivitetspengerKlageoppgaver(0)
                         localSetup.initAktivitetspengerTilbakeoppgaver(0)
                         localSetup.initUngoppgaver(0)
-                        localSetup.initUngKlageoppgaver(0)
+                        // Ikke støttet inntil videre
+                        // localSetup.initUngKlageoppgaver(0)
                         localSetup.initUngTilbakeoppgaver(0)
                     }
                 })
