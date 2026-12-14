@@ -33,7 +33,7 @@ import no.nav.k9.los.infrastruktur.rest.RequestContextService
 import no.nav.k9.los.infrastruktur.rest.områdeApi
 import org.junit.jupiter.api.Test
 import org.koin.dsl.module
-import org.koin.ktor.plugin.Koin
+import org.koin.ktor.plugin.KoinIsolated
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -93,15 +93,15 @@ class OpenApiSpecificationTest {
     fun `resend statistikk viser og godtar bare aktive DVH-oppgavetyper`() = testApplication {
         val avp = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1
         val ung = UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR
-        val repository = mockk<StatistikkRepository>()
-        every { repository.aktiveDvhOppgavetyper } returns mapOf(avp.område to setOf(avp), ung.område to setOf(ung))
+        val avpKlage = AvpOppgavetypenavn.AKTIVITETSPENGERKLAGE
+        val repository = StatistikkRepository(mockk(), mockk(), aktiveOmråder = setOf(avp.område, ung.område))
         val tjeneste = mockk<OppgavestatistikkTjeneste>()
         every { tjeneste.slettStatistikkgrunnlag(avp) } returns Unit
         val pepClient = mockk<IPepClient>()
         coEvery { pepClient.kanLeggeUtDriftsmelding() } returns true
 
         application {
-            install(Koin) {
+            install(KoinIsolated) {
                 modules(module {
                     single { repository }
                     single { tjeneste }
@@ -123,9 +123,20 @@ class OpenApiSpecificationTest {
         val schema = spec.resolveSchema(parameter["schema"])
         assertTrue(parameter["required"].booleanValue())
         assertEquals("string", schema["type"].textValue())
-        assertEquals(listOf(avp.kode, ung.kode), schema["enum"].map(JsonNode::textValue))
+        assertEquals(
+            setOf(
+                avp.kode,
+                AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode,
+                AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE.kode,
+                ung.kode,
+                UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode,
+                UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode,
+            ),
+            schema["enum"].map(JsonNode::textValue).toSet(),
+        )
 
         assertEquals(HttpStatusCode.NoContent, client.get("$sti/${avp.kode.encodeURLPathPart()}").status)
+        assertEquals(HttpStatusCode.BadRequest, client.get("$sti/${avpKlage.kode}").status)
         assertEquals(HttpStatusCode.BadRequest, client.get("$sti/${K9Oppgavetypenavn.SAK.kode}").status)
         assertEquals(HttpStatusCode.BadRequest, client.get("$sti/ukjent").status)
         coEvery { pepClient.kanLeggeUtDriftsmelding() } returns false
