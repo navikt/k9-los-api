@@ -187,7 +187,6 @@ class StatistikkRepository(
             Områder.AKTIVITETSPENGER to setOf(
                 AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1,
                 AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2,
-                AvpOppgavetypenavn.AKTIVITETSPENGERKLAGE,
                 AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE
             ),
             Områder.UNGDOMSPROGRAMYTELSEN to setOf(
