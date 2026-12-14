@@ -311,6 +311,11 @@
             <artifactId>ktor-swagger-ui</artifactId>
             <version>5.7.0</version>
         </dependency>
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-models</artifactId>
+            <version>2.2.45</version>
+        </dependency>
 
         <!-- DI - Koin -->
         <dependency>
@@ -566,4 +571,3 @@
         </profile>
     </profiles>
 </project>
-

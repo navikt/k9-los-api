@@ -113,10 +113,12 @@ class StatistikkRepository(
         "eksternVersjon" to eksternVersjon,
     )
 
-    fun bestillDvhSending(oppgavetype: String? = null) {
+    fun bestillDvhSending(oppgavetype: Oppgavetype? = null) {
         val oppgavetyperPerOmråde = if (oppgavetype != null) {
-            val type = aktiveDvhOppgavetyper.values.flatten().find { it.kode == oppgavetype } ?: return
-            mapOf(type.område to setOf(type))
+            require(oppgavetype in aktiveDvhOppgavetyper[oppgavetype.område].orEmpty()) {
+                "Oppgavetype ${oppgavetype.kode} er ikke konfigurert for DVH-sending i område ${oppgavetype.område}"
+            }
+            mapOf(oppgavetype.område to setOf(oppgavetype))
         } else {
             aktiveDvhOppgavetyper
         }
@@ -185,9 +187,12 @@ class StatistikkRepository(
             Områder.AKTIVITETSPENGER to setOf(
                 AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1,
                 AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2,
+                AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE
             ),
             Områder.UNGDOMSPROGRAMYTELSEN to setOf(
                 UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR,
+                UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE,
+                UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE
             ),
         )
     }

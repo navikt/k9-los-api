@@ -8,14 +8,32 @@ import io.github.smiley4.ktoropenapi.openApi
 import io.github.smiley4.ktoropenapi.route
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodeURLPathPart
 import io.ktor.server.application.install
+import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import no.nav.helse.dusseldorf.ktor.core.DefaultStatusPages
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypenavn
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9Oppgavetypenavn
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.kodeverk.UngOppgavetypenavn
+import no.nav.k9.los.domeneadaptere.statistikk.OppgavestatistikkTjeneste
+import no.nav.k9.los.domeneadaptere.statistikk.StatistikkApi
+import no.nav.k9.los.domeneadaptere.statistikk.StatistikkRepository
+import no.nav.k9.los.infrastruktur.abac.IPepClient
 import no.nav.k9.los.infrastruktur.rest.OmrådeUrlSegment
+import no.nav.k9.los.infrastruktur.rest.RequestContextService
 import no.nav.k9.los.infrastruktur.rest.områdeApi
 import org.junit.jupiter.api.Test
+import org.koin.dsl.module
+import org.koin.ktor.plugin.KoinIsolated
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -69,6 +87,61 @@ class OpenApiSpecificationTest {
         assertEquals(listOf("k9", "akt", "ung"), områdeSchema["enum"].map(JsonNode::textValue))
         assertEquals(200, client.get("/api/fleromrade/ung/ressurs").status.value)
         assertEquals(404, client.get("/api/fleromrade/upy/ressurs").status.value)
+    }
+
+    @Test
+    fun `resend statistikk viser og godtar bare aktive DVH-oppgavetyper`() = testApplication {
+        val avp = AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL1
+        val ung = UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR
+        val avpKlage = AvpOppgavetypenavn.AKTIVITETSPENGERKLAGE
+        val repository = StatistikkRepository(mockk(), mockk(), aktiveOmråder = setOf(avp.område, ung.område))
+        val tjeneste = mockk<OppgavestatistikkTjeneste>()
+        every { tjeneste.slettStatistikkgrunnlag(avp) } returns Unit
+        val pepClient = mockk<IPepClient>()
+        coEvery { pepClient.kanLeggeUtDriftsmelding() } returns true
+
+        application {
+            install(KoinIsolated) {
+                modules(module {
+                    single { repository }
+                    single { tjeneste }
+                    single { pepClient }
+                    single { RequestContextService(KoinProfile.LOCAL) }
+                })
+            }
+            install(StatusPages) { DefaultStatusPages() }
+            install(OpenApi, io.github.smiley4.ktoropenapi.config.OpenApiPluginConfig::k9LosOpenApiConfig)
+            routing {
+                route("statistikk", { specName = "forvaltning" }) { StatistikkApi() }
+                route("openapi.json") { openApi("forvaltning") }
+            }
+        }
+
+        val sti = "/statistikk/resendStatistikkFraStart"
+        val spec = objectMapper.readTree(client.get("/openapi.json").bodyAsText())
+        val parameter = spec.operation("$sti/{oppgavetype}").parameter("oppgavetype")
+        val schema = spec.resolveSchema(parameter["schema"])
+        assertTrue(parameter["required"].booleanValue())
+        assertEquals("string", schema["type"].textValue())
+        assertEquals(
+            setOf(
+                avp.kode,
+                AvpOppgavetypenavn.AKTIVITETSPENGERORDINÆRDEL2.kode,
+                AvpOppgavetypenavn.AKTIVITETSPENGERTILBAKE.kode,
+                ung.kode,
+                UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE.kode,
+                UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENTILBAKE.kode,
+            ),
+            schema["enum"].map(JsonNode::textValue).toSet(),
+        )
+
+        assertEquals(HttpStatusCode.NoContent, client.get("$sti/${avp.kode.encodeURLPathPart()}").status)
+        assertEquals(HttpStatusCode.BadRequest, client.get("$sti/${avpKlage.kode}").status)
+        assertEquals(HttpStatusCode.BadRequest, client.get("$sti/${K9Oppgavetypenavn.SAK.kode}").status)
+        assertEquals(HttpStatusCode.BadRequest, client.get("$sti/ukjent").status)
+        coEvery { pepClient.kanLeggeUtDriftsmelding() } returns false
+        assertEquals(HttpStatusCode.Forbidden, client.get("$sti/${avp.kode.encodeURLPathPart()}").status)
+        verify(exactly = 1) { tjeneste.slettStatistikkgrunnlag(any()) }
     }
 
     private fun JsonNode.operation(path: String): JsonNode {
