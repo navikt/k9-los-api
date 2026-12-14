@@ -10,7 +10,6 @@ import no.nav.k9.los.oppgaveuthenting.query.db.EksternOppgaveId
 import no.nav.k9.los.oppgaveuthenting.query.db.OppgaveQueryRepository
 import no.nav.k9.los.oppgaveuthenting.query.db.OppgaveV3Id
 import no.nav.k9.los.oppgaveuthenting.query.db.PartisjonertOppgaveId
-import no.nav.k9.los.oppgaveuthenting.query.dto.felter.Oppgavefelter
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.Aggregeringsfunksjon
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.AggregertSelectFelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery

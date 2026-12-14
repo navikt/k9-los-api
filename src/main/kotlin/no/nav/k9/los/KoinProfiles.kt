@@ -592,12 +592,6 @@ fun common(app: Application, config: Configuration) = module {
     }
 
     single {
-        no.nav.k9.los.nøkkeltall.avdelingsleder.status.K9StatusService(
-            queryService = get(),
-        )
-    }
-
-    single {
         no.nav.k9.los.nøkkeltall.avdelingsleder.dagenstall.K9DagensTallService(
             queryService = get(),
         )
