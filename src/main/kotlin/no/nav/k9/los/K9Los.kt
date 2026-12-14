@@ -227,8 +227,9 @@ fun Application.k9Los() {
 
         val profil = koin.get<KoinProfile>()
         if (profil.kjørerUtenforNais) {
-            api(eksponerSwagger = true)
-            if (profil == KoinProfile.LOCAL) {
+            val eksponerTestdata = profil == KoinProfile.LOCAL
+            api(eksponerSwagger = true, eksponerTestdata = eksponerTestdata)
+            if (eksponerTestdata) {
                 testdataApi(
                     TestdataTjeneste(koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
                 )
@@ -272,18 +273,25 @@ internal fun OpenApiPluginConfig.k9LosOpenApiConfig() {
             description = "Kontrakten mellom frontend og backend med flerområdestøtte."
         }
     }
+    spec("testdata") {
+        info {
+            title = "Los testdata-API"
+            description = "Generering og opprydding av testdata. Bare tilgjengelig ved lokal kjøring."
+        }
+    }
 }
 
-private fun Route.api(eksponerSwagger: Boolean) {
+private fun Route.api(eksponerSwagger: Boolean, eksponerTestdata: Boolean = false) {
     if (eksponerSwagger) {
         route("openapi.json") { openApi("frontend") }
         get("/") { call.respondRedirect("/swagger") }
         route("swagger") {
             swaggerUI(
-                mapOf(
-                    "Frontend" to "/openapi.json",
-                    "Forvaltning" to "/k9/los/api/openapi.json",
-                )
+                buildMap {
+                    put("Frontend", "/openapi.json")
+                    put("Forvaltning", "/k9/los/api/openapi.json")
+                    if (eksponerTestdata) put("Testdata", "/api/testdata/openapi.json")
+                }
             )
         }
     }
