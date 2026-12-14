@@ -39,6 +39,7 @@ import no.nav.helse.dusseldorf.ktor.health.HealthRoute
 import no.nav.helse.dusseldorf.ktor.jackson.JacksonStatusPages
 import no.nav.helse.dusseldorf.ktor.jackson.dusseldorfConfigured
 import no.nav.helse.dusseldorf.ktor.metrics.init
+import no.nav.k9.los.domeneadaptere.eventlager.EventlagerApi
 import no.nav.k9.los.domeneadaptere.eventmottak.kafka.KafkaConsumerLifecycleService
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventTilOppgaveAdapter
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.HistorikkvaskTjeneste
@@ -48,7 +49,9 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.K9sakBehandlingsoppfriskingJobb
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.RefreshK9v3
 import no.nav.k9.los.domeneadaptere.statistikk.OppgavestatistikkTjeneste
+import no.nav.k9.los.domeneadaptere.statistikk.StatistikkApi
 import no.nav.k9.los.driftsmelding.DriftsmeldingerApisNy
+import no.nav.k9.los.forvaltning.K9ForvaltningApis
 import no.nav.k9.los.infrastruktur.abac.SifAbacPdpUtilgjengeligException
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
 import no.nav.k9.los.infrastruktur.db.Appversjonsvakt
@@ -280,7 +283,23 @@ private fun Route.api(eksponerSwagger: Boolean, eksponerTestdata: Boolean = fals
             )
         }
     }
+    forvaltningApi()
     flerområdeApi()
+}
+
+private fun Route.forvaltningApi() {
+    route("k9/los/api", {
+        specName = "forvaltning"
+    }) {
+        områdeApi(Områder.K9) {
+            route("openapi.json") { openApi("forvaltning") }
+            route("/forvaltning") {
+                K9ForvaltningApis()
+                route("eventlager") { EventlagerApi() }
+                route("statistikk") { StatistikkApi() }
+            }
+        }
+    }
 }
 
 private fun Route.flerområdeApi() {
