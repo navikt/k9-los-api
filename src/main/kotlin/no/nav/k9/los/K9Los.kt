@@ -417,20 +417,6 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                     // Midlertidig for VERDIKJEDE: e2e-testene i k9-verdikjede forventer testsaksbehandlerne.
                     // Kan begrenses til LOCAL når testene ikke lenger er avhengige av dem.
                     localSetup.initSaksbehandlere()
-                    if (configuration.koinProfile == KoinProfile.LOCAL) {
-                        localSetup.initK9Punsjoppgaver(0)
-                        localSetup.initK9Tilbakeoppgaver(0)
-                        localSetup.initK9Klageoppgaver(0)
-                        localSetup.initK9SakOppgaver(0)
-                        localSetup.initAktivitetspengeroppgaver(0)
-                        // Ikke støttet inntil videre
-                        // localSetup.initAktivitetspengerKlageoppgaver(0)
-                        localSetup.initAktivitetspengerTilbakeoppgaver(0)
-                        localSetup.initUngoppgaver(0)
-                        // Ikke støttet inntil videre
-                        // localSetup.initUngKlageoppgaver(0)
-                        localSetup.initUngTilbakeoppgaver(0)
-                    }
                 })
         }
 
