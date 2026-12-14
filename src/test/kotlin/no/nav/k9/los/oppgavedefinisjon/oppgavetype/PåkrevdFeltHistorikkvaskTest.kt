@@ -354,7 +354,7 @@ class PåkrevdFeltHistorikkvaskTest : AbstractK9LosIntegrationTest() {
         val oppgavetyper = listOf(K9Oppgavetypenavn.SAK, K9Oppgavetypenavn.KLAGE)
         val eksternIder = oppgavetyper.map { OppgaveTestDataBuilder(it.kode).lagOgLagre().eksternId }
 
-        statistikkRepository.bestillDvhSending(K9Oppgavetypenavn.SAK.kode)
+        statistikkRepository.bestillDvhSending(K9Oppgavetypenavn.SAK)
         assertThat(statistikkRepository.hentOppgaverSomIkkeErSendt(K9Oppgavetypenavn.SAK).size).isEqualTo(1)
         assertThat(statistikkRepository.hentOppgaverSomIkkeErSendt(K9Oppgavetypenavn.KLAGE)).isEmpty()
 

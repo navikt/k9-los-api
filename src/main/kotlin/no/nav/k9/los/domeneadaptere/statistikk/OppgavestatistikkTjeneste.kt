@@ -233,7 +233,7 @@ class OppgavestatistikkTjeneste(
         }
     }
 
-    fun slettStatistikkgrunnlag(oppgavetype: String) {
+    fun slettStatistikkgrunnlag(oppgavetype: Oppgavetype) {
         statistikkRepository.bestillDvhSending(oppgavetype)
     }
 }
