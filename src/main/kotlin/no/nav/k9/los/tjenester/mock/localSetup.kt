@@ -586,6 +586,11 @@ object localSetup : KoinComponent {
                 resultatType = UngBehandlingResultatType.IKKE_FASTSATT.kode,
                 ytelseTypeKode = ytelse.kode,
                 behandlingTypeKode = behandlingType.kode,
+                påklagdBehandlingTypeKode = if (behandlingType == UngBehandlingType.ANKE) {
+                    UngBehandlingType.KLAGE.kode
+                } else {
+                    UngBehandlingType.FØRSTEGANGSSØKNAD.kode
+                },
                 opprettetBehandling = opprettet,
                 aksjonspunktTilstander = listOf(
                     UngAksjonspunktTilstandDto(

@@ -163,13 +163,16 @@ class SakEventTilOppgaveMapperTest {
     @Test
     fun `klage og anke mappes til klageoppgave med egen reservasjonsnøkkel`() {
         listOf(BehandlingType.KLAGE, BehandlingType.ANKE).forEach { behandlingType ->
+            val påklagdBehandlingType = if (behandlingType == BehandlingType.ANKE) BehandlingType.KLAGE else BehandlingType.REVURDERING
+            val event = lagEvent(behandlingTypeKode = behandlingType.kode)
+                .copy(påklagdBehandlingTypeKode = påklagdBehandlingType.kode)
             val vanlig = SakEventTilOppgaveMapper.lagOppgaveDto(
-                lagEventLagret(lagEvent(behandlingTypeKode = behandlingType.kode, aksjonspunktTilstander = listOf(ap(MANUELT_AP)))),
+                lagEventLagret(event.copy(aksjonspunktTilstander = listOf(ap(MANUELT_AP)))),
                 null,
                 1,
             ).dto
             val hosBeslutter = SakEventTilOppgaveMapper.lagOppgaveDto(
-                lagEventLagret(lagEvent(behandlingTypeKode = behandlingType.kode, aksjonspunktTilstander = listOf(ap(FATTER_VEDTAK_AP)))),
+                lagEventLagret(event.copy(aksjonspunktTilstander = listOf(ap(FATTER_VEDTAK_AP)))),
                 null,
                 1,
             ).dto
@@ -179,7 +182,18 @@ class SakEventTilOppgaveMapperTest {
             assertThat(vanlig.reservasjonsnøkkel).isEqualTo("UPY_k_1234567890123")
             assertThat(vanlig.feltverdier.verdiFor(UngdomsprogramytelsenFelter.Behandling.TYPEKODE.id))
                 .isEqualTo(behandlingType.kode)
+            assertThat(vanlig.feltverdier.verdiFor(UngdomsprogramytelsenFelter.Behandling.PÅKLAGDBEHANDLINGTYPEKODE.id))
+                .isEqualTo(påklagdBehandlingType.kode)
             assertThat(hosBeslutter.reservasjonsnøkkel).isEqualTo("UPY_k_1234567890123_beslutter")
+        }
+    }
+
+    @Test
+    fun `klage og anke krever påklagd behandlingstype`() {
+        listOf(BehandlingType.KLAGE, BehandlingType.ANKE).forEach { behandlingType ->
+            assertThrows(IllegalArgumentException::class.java) {
+                feltverdier(lagEvent(behandlingTypeKode = behandlingType.kode))
+            }
         }
     }
 

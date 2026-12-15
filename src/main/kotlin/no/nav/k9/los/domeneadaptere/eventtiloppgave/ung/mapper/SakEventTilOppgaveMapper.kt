@@ -150,7 +150,17 @@ object SakEventTilOppgaveMapper {
         verdier: Feltverdier,
     ) {
         verdier[Behandling.UUID] = event.eksternId.toString()
-        verdier[Behandling.TYPEKODE] = BehandlingType.fraKode(event.behandlingTypeKode)
+        val behandlingstype = BehandlingType.fraKode(event.behandlingTypeKode)
+        verdier[Behandling.TYPEKODE] = behandlingstype
+        if (behandlingstype == BehandlingType.KLAGE) {
+            val påklagdBehandlingTypeKode = requireNotNull(event.påklagdBehandlingTypeKode) {
+                "påklagdBehandlingTypeKode mangler for behandlingstype ${behandlingstype.kode}"
+            }
+            verdier[Behandling.PÅKLAGDBEHANDLINGTYPEKODE] = BehandlingType.fraKode(påklagdBehandlingTypeKode)
+        }
+        if (behandlingstype == BehandlingType.ANKE) {
+            throw IllegalStateException("Behandlingstype ANKE skal ikke forekomme i ung-sak event")
+        }
         verdier[Behandling.STATUS] = BehandlingStatus.fraKode(event.behandlingStatus)
         verdier[Behandling.STEG] = event.behandlingSteg
         verdier[Behandling.ARSAK] = event.behandlingsårsaker

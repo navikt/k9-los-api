@@ -29,6 +29,7 @@ object UngdomsprogramytelsenFelter : Feltkatalog(Områder.UNGDOMSPROGRAMYTELSEN)
         val STEG = string("behandlingssteg", "Behandlingssteg", UNDER_STREKEN, kodeverk = BehandlingStegType::class)
         val ARSAK = stringliste("behandlingsårsak", "Behandlingsårsak", OVER_STREKEN, kodeverk = BehandlingÅrsakType::class)
         val RESULTATTYPE = string("resultattype", "Resultattype", UNDER_STREKEN, kodeverk = BehandlingResultatType::class)
+        val PÅKLAGDBEHANDLINGTYPEKODE = kode("påklagdBehandlingTypekode", "Påklagd behandlingstype", OVER_STREKEN, BehandlingType::class)
     }
 
     object Soknad : Feltgruppe() {
