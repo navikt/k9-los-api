@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import kotliquery.TransactionalSession
 import no.nav.k9.kodeverk.behandling.aksjonspunkt.AksjonspunktDefinisjon
 import no.nav.k9.los.domeneadaptere.eventlager.EventLagret
+import no.nav.k9.los.domeneadaptere.eventmottak.EventHendelse
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.AksjonspunktDefinisjonK9Tilbake
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheInput
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
@@ -151,14 +152,30 @@ class OppgaveOppdatertHandler(
     }
 
     private fun annullerReservasjonerHvisAlleOppgaverPåVentEllerAvsluttet(
-        event: EventLagret,
+        event: EventLagret.K9Sak,
         oppgave: OppgaveV3,
         tx: TransactionalSession
+    ) = annullerReservasjonerHvisAlleOppgaverPåVentEllerAvsluttet(
+        event,
+        oppgave,
+        tx,
+        beholdSaksbehandlerreservasjon = event.eventDto.eventHendelse == EventHendelse.BEHOLD_SAKSBEHANDLERS_RESERVASJON,
+    )
+
+    private fun annullerReservasjonerHvisAlleOppgaverPåVentEllerAvsluttet(
+        event: EventLagret,
+        oppgave: OppgaveV3,
+        tx: TransactionalSession,
+        beholdSaksbehandlerreservasjon: Boolean = false,
     ) {
-        val saksbehandlerNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = false)
-        val beslutterNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = true)
+        val reservasjonsnøkler = buildList {
+            if (!beholdSaksbehandlerreservasjon) {
+                add(event.utledReservasjonsnøkkel(erTilBeslutter = false))
+            }
+            add(event.utledReservasjonsnøkkel(erTilBeslutter = true))
+        }
         val antallAnnullert =
-            annullerReservasjonHvisAlleOppgaverPåVentEllerAvsluttet(oppgave.område, listOf(saksbehandlerNøkkel, beslutterNøkkel), tx)
+            annullerReservasjonHvisAlleOppgaverPåVentEllerAvsluttet(oppgave.område, reservasjonsnøkler, tx)
         if (antallAnnullert > 0) {
             log.info("Annullerte $antallAnnullert reservasjoner maskinelt på oppgave ${oppgave.hentVerdi("saksnummer")} som følge av status på innkommende event")
         } else {

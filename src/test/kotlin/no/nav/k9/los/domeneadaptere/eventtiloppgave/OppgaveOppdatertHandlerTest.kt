@@ -8,7 +8,9 @@ import io.mockk.verify
 import kotlinx.coroutines.channels.Channel
 import kotliquery.TransactionalSession
 import no.nav.k9.los.domeneadaptere.eventlager.EventLagret
+import no.nav.k9.los.domeneadaptere.eventmottak.EventHendelse as K9EventHendelse
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
+import no.nav.k9.los.domeneadaptere.k9.eventmottak.K9SakEventDtoBuilder
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavemottak.OppgaveV3
@@ -69,10 +71,45 @@ class OppgaveOppdatertHandlerTest {
             }
         }
 
-    private fun lagOppgave(event: EventLagret.UngSak, oppgavestatus: Oppgavestatus): OppgaveV3 = mockk {
+    @TestFactory
+    fun `K9Sak annullerer reservasjoner ut fra hendelsestype`() = listOf(
+        K9EventHendelse.BEHOLD_SAKSBEHANDLERS_RESERVASJON to false,
+        K9EventHendelse.BEHANDLINGSKONTROLL_EVENT to true,
+    ).map { (hendelse, annullerSaksbehandlerreservasjon) ->
+        dynamicTest(hendelse.name) {
+            clearMocks(oppgaveRepository, reservasjonV3Tjeneste)
+            val dto = K9SakEventDtoBuilder(eventHendelse = hendelse).avsluttet().build()
+            val event = EventLagret.K9Sak(
+                nøkkelId = 1L,
+                eksternId = dto.eksternId.toString(),
+                eksternVersjon = dto.eventTid.toString(),
+                eventJson = LosObjectMapper.instance.writeValueAsString(dto),
+                opprettet = dto.eventTid,
+                dirty = false,
+            )
+            val oppgave = lagOppgave(event, Oppgavestatus.LUKKET)
+            val saksbehandlerNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = false)
+            val beslutterNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = true)
+            val nøkler = if (annullerSaksbehandlerreservasjon) listOf(saksbehandlerNøkkel, beslutterNøkkel) else listOf(beslutterNøkkel)
+            every { oppgaveRepository.hentAlleÅpneOppgaverForReservasjonsnøkkel(tx, nøkler, any()) } returns emptyList()
+            every { reservasjonV3Tjeneste.annullerReservasjonHvisFinnes(event.område, any(), any(), null, tx) } returns true
+
+            handler.håndterOppgaveOppdatert(event, oppgave, tx)
+
+            verify(exactly = 1) {
+                reservasjonV3Tjeneste.annullerReservasjonHvisFinnes(event.område, beslutterNøkkel, any(), null, tx)
+            }
+            verify(exactly = if (annullerSaksbehandlerreservasjon) 1 else 0) {
+                reservasjonV3Tjeneste.annullerReservasjonHvisFinnes(event.område, saksbehandlerNøkkel, any(), null, tx)
+            }
+        }
+    }
+
+    private fun lagOppgave(event: EventLagret, oppgavestatus: Oppgavestatus): OppgaveV3 = mockk {
         every { status } returns oppgavestatus
         every { område } returns event.område
         every { eksternId } returns event.eksternId
+        every { hentVerdi("saksnummer") } returns "SAK123"
     }
 
     companion object {
