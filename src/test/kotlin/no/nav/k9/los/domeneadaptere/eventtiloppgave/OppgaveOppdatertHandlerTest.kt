@@ -14,6 +14,7 @@ import no.nav.k9.los.domeneadaptere.k9.eventmottak.K9SakEventDtoBuilder
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavemottak.OppgaveV3
+import no.nav.k9.los.oppgaveuthenting.Oppgave
 import no.nav.k9.los.oppgaveuthenting.OppgaveRepository
 import no.nav.k9.los.reservasjon.ReservasjonV3Tjeneste
 import no.nav.ung.kodeverk.Fagsystem
@@ -23,6 +24,7 @@ import no.nav.ung.kodeverk.behandling.BehandlingType
 import no.nav.ung.kodeverk.behandling.FagsakYtelseType
 import no.nav.ung.kodeverk.hendelse.EventHendelse
 import org.junit.jupiter.api.DynamicTest.dynamicTest
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import java.time.LocalDateTime
 import java.util.UUID
@@ -78,19 +80,11 @@ class OppgaveOppdatertHandlerTest {
     ).map { (hendelse, annullerSaksbehandlerreservasjon) ->
         dynamicTest(hendelse.name) {
             clearMocks(oppgaveRepository, reservasjonV3Tjeneste)
-            val dto = K9SakEventDtoBuilder(eventHendelse = hendelse).avsluttet().build()
-            val event = EventLagret.K9Sak(
-                nøkkelId = 1L,
-                eksternId = dto.eksternId.toString(),
-                eksternVersjon = dto.eventTid.toString(),
-                eventJson = LosObjectMapper.instance.writeValueAsString(dto),
-                opprettet = dto.eventTid,
-                dirty = false,
-            )
+            val event = lagK9SakEvent(hendelse)
             val oppgave = lagOppgave(event, Oppgavestatus.LUKKET)
             val saksbehandlerNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = false)
             val beslutterNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = true)
-            val nøkler = if (annullerSaksbehandlerreservasjon) listOf(saksbehandlerNøkkel, beslutterNøkkel) else listOf(beslutterNøkkel)
+            val nøkler = listOf(saksbehandlerNøkkel, beslutterNøkkel)
             every { oppgaveRepository.hentAlleÅpneOppgaverForReservasjonsnøkkel(tx, nøkler, any()) } returns emptyList()
             every { reservasjonV3Tjeneste.annullerReservasjonHvisFinnes(event.område, any(), any(), null, tx) } returns true
 
@@ -103,6 +97,39 @@ class OppgaveOppdatertHandlerTest {
                 reservasjonV3Tjeneste.annullerReservasjonHvisFinnes(event.område, saksbehandlerNøkkel, any(), null, tx)
             }
         }
+    }
+
+    @Test
+    fun `åpen saksbehandleroppgave hindrer annullering av beslutterreservasjon`() {
+        val event = lagK9SakEvent(K9EventHendelse.BEHOLD_SAKSBEHANDLERS_RESERVASJON)
+        val saksbehandlerNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = false)
+        val beslutterNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = true)
+        val åpenSaksbehandleroppgave = mockk<Oppgave> {
+            every { status } returns Oppgavestatus.AAPEN
+            every { eksternId } returns UUID.randomUUID().toString()
+        }
+        every { oppgaveRepository.hentAlleÅpneOppgaverForReservasjonsnøkkel(tx, any<List<String>>(), any()) } answers {
+            if (saksbehandlerNøkkel in secondArg<List<String>>()) listOf(åpenSaksbehandleroppgave) else emptyList()
+        }
+
+        handler.håndterOppgaveOppdatert(event, lagOppgave(event, Oppgavestatus.LUKKET), tx)
+
+        verify(exactly = 1) {
+            oppgaveRepository.hentAlleÅpneOppgaverForReservasjonsnøkkel(tx, listOf(saksbehandlerNøkkel, beslutterNøkkel), any())
+        }
+        verify { reservasjonV3Tjeneste wasNot Called }
+    }
+
+    private fun lagK9SakEvent(hendelse: K9EventHendelse): EventLagret.K9Sak {
+        val dto = K9SakEventDtoBuilder(eventHendelse = hendelse).avsluttet().build()
+        return EventLagret.K9Sak(
+            nøkkelId = 1L,
+            eksternId = dto.eksternId.toString(),
+            eksternVersjon = dto.eventTid.toString(),
+            eventJson = LosObjectMapper.instance.writeValueAsString(dto),
+            opprettet = dto.eventTid,
+            dirty = false,
+        )
     }
 
     private fun lagOppgave(event: EventLagret, oppgavestatus: Oppgavestatus): OppgaveV3 = mockk {

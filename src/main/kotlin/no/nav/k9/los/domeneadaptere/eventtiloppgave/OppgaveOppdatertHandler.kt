@@ -168,14 +168,13 @@ class OppgaveOppdatertHandler(
         tx: TransactionalSession,
         beholdSaksbehandlerreservasjon: Boolean = false,
     ) {
-        val reservasjonsnøkler = buildList {
-            if (!beholdSaksbehandlerreservasjon) {
-                add(event.utledReservasjonsnøkkel(erTilBeslutter = false))
-            }
-            add(event.utledReservasjonsnøkkel(erTilBeslutter = true))
-        }
-        val antallAnnullert =
-            annullerReservasjonHvisAlleOppgaverPåVentEllerAvsluttet(oppgave.område, reservasjonsnøkler, tx)
+        val saksbehandlerNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = false)
+        val beslutterNøkkel = event.utledReservasjonsnøkkel(erTilBeslutter = true)
+        val nøklerTilOppgavesjekk = listOf(saksbehandlerNøkkel, beslutterNøkkel)
+        val nøklerTilAnnullering = if (beholdSaksbehandlerreservasjon) listOf(beslutterNøkkel) else nøklerTilOppgavesjekk
+        val antallAnnullert = annullerReservasjonHvisAlleOppgaverPåVentEllerAvsluttet(
+            oppgave.område, nøklerTilOppgavesjekk, nøklerTilAnnullering, tx
+        )
         if (antallAnnullert > 0) {
             log.info("Annullerte $antallAnnullert reservasjoner maskinelt på oppgave ${oppgave.hentVerdi("saksnummer")} som følge av status på innkommende event")
         } else {
@@ -185,7 +184,8 @@ class OppgaveOppdatertHandler(
 
     private fun annullerReservasjonHvisAlleOppgaverPåVentEllerAvsluttet(
         område: Områder,
-        reservasjonsnøkler: List<String>,
+        nøklerTilOppgavesjekk: List<String>,
+        nøklerTilAnnullering: List<String>,
         tx: TransactionalSession
     ): Int {
         //TODO:
@@ -195,11 +195,11 @@ class OppgaveOppdatertHandler(
         //hvis ikke
         //  -- return
         val åpneOppgaverForReservasjonsnøkkel =
-            oppgaveRepository.hentAlleÅpneOppgaverForReservasjonsnøkkel(tx, reservasjonsnøkler)
+            oppgaveRepository.hentAlleÅpneOppgaverForReservasjonsnøkkel(tx, nøklerTilOppgavesjekk)
                 .filter { it.status == Oppgavestatus.AAPEN }
 
         if (åpneOppgaverForReservasjonsnøkkel.isEmpty()) {
-            return reservasjonsnøkler.map { reservasjonsnøkkel ->
+            return nøklerTilAnnullering.map { reservasjonsnøkkel ->
                 reservasjonV3Tjeneste.annullerReservasjonHvisFinnes(
                     område,
                     reservasjonsnøkkel,
