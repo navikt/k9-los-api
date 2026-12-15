@@ -22,7 +22,7 @@ internal data class InnloggetAnsattUngV2Dto(
     val aktivitetspengerDel2SaksbehandlerTilgang: SaksbehandlerTilgangDto,
     val aktuelleYtelser: Set<AbacFagsakYtelseType>,
     val kanOppgavestyreAktivitetspenger: Boolean,
-    val kanOppgavestyreUngdomsprogramytelse: Boolean,
+    val kanOppgavestyreUngdomsprogram: Boolean,
 ) {
     fun tilAktivitetspengerTilganger(): Tilganger {
         val kanSaksbehandle = aktivitetspengerDel1SaksbehandlerTilgang.kanSaksbehandle ||
@@ -39,7 +39,7 @@ internal data class InnloggetAnsattUngV2Dto(
     fun tilUngdomsprogramytelseTilganger() = Tilganger(
         basis = kanVeiledeUngdomsprogramytelse || ungdomsprogramytelseSaksbehandlerTilgang.kanSaksbehandle,
         kode6 = kanBehandleKode6,
-        oppgavestyring = kanOppgavestyreUngdomsprogramytelse,
+        oppgavestyring = kanOppgavestyreUngdomsprogram,
         reservering = ungdomsprogramytelseSaksbehandlerTilgang.kanSaksbehandle,
         drift = kanDrifte,
     )
