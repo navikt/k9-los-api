@@ -25,9 +25,15 @@ internal class InnloggetAnsattUngV2DtoTest {
         aktivitetspengerDel2SaksbehandlerTilgang = SaksbehandlerTilgangDto(false),
         aktuelleYtelser = emptySet(),
         kanOppgavestyreAktivitetspenger = false,
-        kanOppgavestyreUngdomsprogramytelse = false
+        kanOppgavestyreUngdomsprogram = false
     )
-    private val ingenTilganger = Tilganger(false, false, false, false, false)
+    private val ingenTilganger = Tilganger(
+        basis = false,
+        kode6 = false,
+        oppgavestyring = false,
+        reservering = false,
+        drift = false
+    )
 
     @Test
     fun `leser alle feltene med avsenders JSON-navn`() {
@@ -49,7 +55,8 @@ internal class InnloggetAnsattUngV2DtoTest {
                 "aktivitetspengerDel1SaksbehandlerTilgang": {"kanSaksbehandle": true},
                 "aktivitetspengerDel2SaksbehandlerTilgang": {"kanSaksbehandle": true},
                 "aktuelleYtelser": ["AKTIVITETSPENGER", "UNGDOMSYTELSE"],
-                "kanOppgavestyreAktivitetspenger": true
+                "kanOppgavestyreAktivitetspenger": true,
+                "kanOppgavestyreUngdomsprogram": true
             }
             """.trimIndent()
         )
@@ -69,6 +76,7 @@ internal class InnloggetAnsattUngV2DtoTest {
             aktivitetspengerDel2SaksbehandlerTilgang = SaksbehandlerTilgangDto(true),
             aktuelleYtelser = setOf(AbacFagsakYtelseType.AKTIVITETSPENGER, AbacFagsakYtelseType.UNGDOMSYTELSE),
             kanOppgavestyreAktivitetspenger = true,
+            kanOppgavestyreUngdomsprogram = true,
         )
     }
 
