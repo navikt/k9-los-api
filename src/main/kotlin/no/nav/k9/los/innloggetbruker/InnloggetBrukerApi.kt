@@ -10,7 +10,7 @@ import no.nav.k9.los.infrastruktur.rest.idToken
 import no.nav.k9.los.infrastruktur.rest.område
 import org.koin.ktor.ext.inject
 
-internal fun Route.InnloggetBrukerApiNy() {
+internal fun Route.InnloggetBrukerApi() {
     val pepClient by inject<IPepClient>()
     val requestContextService by inject<RequestContextService>()
     val innloggetBrukerTjeneste by inject<InnloggetBrukerTjeneste>()
@@ -19,7 +19,7 @@ internal fun Route.InnloggetBrukerApiNy() {
         operationId = "hentInnloggetBruker"
         summary = "Hent innlogget bruker med tilganger for området"
         response {
-            HttpStatusCode.OK to { body<InnloggetBrukerDtoNy>() }
+            HttpStatusCode.OK to { body<InnloggetBrukerDto>() }
         }
     }) {
         requestContextService.withRequestContext(call) {

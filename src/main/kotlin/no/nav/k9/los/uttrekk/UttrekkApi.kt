@@ -59,7 +59,7 @@ private fun Uttrekk.tilRespons() = UttrekkRespons(
     avgrensning = avgrensning,
 )
 
-fun Route.UttrekkApiNy() {
+fun Route.UttrekkApi() {
     val pepClient by inject<IPepClient>()
     val requestContextService by inject<RequestContextService>()
     val uttrekkTjeneste by inject<UttrekkTjeneste>()

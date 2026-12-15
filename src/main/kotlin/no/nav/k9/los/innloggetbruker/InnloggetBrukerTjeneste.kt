@@ -20,9 +20,9 @@ class InnloggetBrukerTjeneste(
 ) {
     private val log = LoggerFactory.getLogger(InnloggetBrukerTjeneste::class.java)
 
-    suspend fun hentInnloggetBruker(token: IIdToken, kode6: Boolean, område: Områder): InnloggetBrukerDtoNy {
+    suspend fun hentInnloggetBruker(token: IIdToken, kode6: Boolean, område: Områder): InnloggetBrukerDto {
         val saksbehandler = finnOgVedlikehold(token, kode6)
-        return InnloggetBrukerDtoNy(
+        return InnloggetBrukerDto(
             token.getUsername(),
             token.getName(),
             token.getNavIdent(),

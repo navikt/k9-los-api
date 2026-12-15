@@ -39,7 +39,7 @@ private fun LagretSøk.tilRespons() = LagretSøkRespons(
     query = query,
 )
 
-fun Route.LagretSøkApiNy() {
+fun Route.LagretSøkApi() {
     val pepClient by inject<IPepClient>()
     val requestContextService by inject<RequestContextService>()
     val lagretSøkTjeneste by inject<LagretSøkTjeneste>()

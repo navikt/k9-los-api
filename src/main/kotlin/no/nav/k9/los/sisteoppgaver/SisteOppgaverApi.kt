@@ -13,7 +13,7 @@ import no.nav.k9.los.infrastruktur.rest.område
 import no.nav.k9.los.oppgaveuthenting.OppgaveNøkkelDto
 import org.koin.ktor.ext.inject
 
-fun Route.SisteOppgaverApiNy() {
+fun Route.SisteOppgaverApi() {
     val sisteOppgaverTjeneste by inject<SisteOppgaverTjeneste>()
     val requestContextService by inject<RequestContextService>()
     val pepClient by inject<IPepClient>()

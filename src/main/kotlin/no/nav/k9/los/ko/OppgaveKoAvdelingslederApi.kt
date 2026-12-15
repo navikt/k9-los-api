@@ -14,7 +14,7 @@ import no.nav.k9.los.ko.dto.*
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import org.koin.ktor.ext.inject
 
-fun Route.OppgaveKoAvdelingslederApisNy() {
+fun Route.OppgaveKoAvdelingslederApi() {
     val requestContextService by inject<RequestContextService>()
     val oppgaveKoTjeneste by inject<OppgaveKoTjeneste>()
     val saksbehandlerRepository by inject<SaksbehandlerRepository>()

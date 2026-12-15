@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory
 
 private val log: Logger = LoggerFactory.getLogger("nav.OppgaveApis")
 
-internal fun Route.ReservasjonApisNy() {
+internal fun Route.ReservasjonApi() {
     val requestContextService by inject<RequestContextService>()
     val saksbehandlerRepository by inject<SaksbehandlerRepository>()
     val pepClient by inject<IPepClient>()
