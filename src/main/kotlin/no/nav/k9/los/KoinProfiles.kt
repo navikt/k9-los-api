@@ -92,7 +92,6 @@ import no.nav.k9.los.saksbehandleradmin.SaksbehandlerAdminTjeneste
 import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import no.nav.k9.los.sisteoppgaver.SisteOppgaverRepository
 import no.nav.k9.los.sisteoppgaver.SisteOppgaverTjeneste
-import no.nav.k9.los.søkeboks.K9SøkeboksTjeneste
 import no.nav.k9.los.søkeboks.Oppgavesøkere
 import no.nav.k9.los.søkeboks.SøkeboksTjeneste
 import no.nav.k9.los.søkeboks.aktivitetspenger.AktivitetspengerOppgavesøk
@@ -570,14 +569,6 @@ fun common(app: Application, config: Configuration) = module {
         )
     }
 
-    single {
-        K9SøkeboksTjeneste(
-            queryService = get(),
-            pdlService = get(),
-            pepClient = get(),
-        )
-    }
-
     single { Oppgavesøkere(K9Oppgavesøk(), AktivitetspengerOppgavesøk(), UngOppgavesøk()) }
     single { OppgaveSammendragDtoBuilder(oppgavesøkere = get(), pdlService = get()) }
     single {
@@ -597,12 +588,6 @@ fun common(app: Application, config: Configuration) = module {
             pepClient = get(),
             pdlService = get(),
             transactionalManager = get(),
-        )
-    }
-
-    single {
-        no.nav.k9.los.nøkkeltall.avdelingsleder.status.K9StatusService(
-            queryService = get(),
         )
     }
 

@@ -51,7 +51,6 @@ import no.nav.k9.los.lagretsok.LagretSøkRepository
 import no.nav.k9.los.lagretsok.LagretSøkTjeneste
 import no.nav.k9.los.nøkkeltall.avdelingsleder.dagenstall.K9DagensTallService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.ferdigstilteperenhet.K9FerdigstiltePerEnhetService
-import no.nav.k9.los.nøkkeltall.avdelingsleder.status.K9StatusService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.K9StatusFordelingService
 import no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.K9NyeOgFerdigstilteService
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.FeltdefinisjonRepository
@@ -79,7 +78,6 @@ import no.nav.k9.los.saksbehandleradmin.SaksbehandlerRepository
 import no.nav.k9.los.saksbehandleradmin.TestSaksbehandlerRepository
 import no.nav.k9.los.sisteoppgaver.SisteOppgaverRepository
 import no.nav.k9.los.sisteoppgaver.SisteOppgaverTjeneste
-import no.nav.k9.los.søkeboks.K9SøkeboksTjeneste
 import no.nav.k9.los.søkeboks.Oppgavesøkere
 import no.nav.k9.los.søkeboks.SøkeboksTjeneste
 import no.nav.k9.los.søkeboks.aktivitetspenger.AktivitetspengerOppgavesøk
@@ -514,14 +512,6 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
         )
     }
 
-    single {
-        K9SøkeboksTjeneste(
-            queryService = get(),
-            pdlService = get(),
-            pepClient = get(),
-        )
-    }
-
     single { Oppgavesøkere(K9Oppgavesøk(), AktivitetspengerOppgavesøk(), UngOppgavesøk()) }
     single { OppgaveSammendragDtoBuilder(oppgavesøkere = get(), pdlService = get()) }
     single {
@@ -545,12 +535,6 @@ fun buildAndTestConfig(dataSource: DataSource, pepClient: IPepClient = PepClient
             pepClient = get(),
             pdlService = get(),
             transactionalManager = get(),
-        )
-    }
-
-    single {
-        K9StatusService(
-            queryService = get(),
         )
     }
 

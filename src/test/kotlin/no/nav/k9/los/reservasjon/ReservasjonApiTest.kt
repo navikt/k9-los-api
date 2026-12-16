@@ -38,7 +38,7 @@ import org.koin.dsl.module
 import org.koin.ktor.plugin.Koin
 import kotlin.test.assertEquals
 
-class ReservasjonApisNyTest {
+class ReservasjonApiTest {
     private val pepClient = mockk<IPepClient>()
     private val tjeneste = mockk<ReservasjonApisTjeneste>()
     private val repository = mockk<SaksbehandlerRepository>()
@@ -164,7 +164,7 @@ class ReservasjonApisNyTest {
             routing {
                 route(sti) {
                     områdeApi {
-                        route("reservasjoner") { ReservasjonApisNy() }
+                        route("reservasjoner") { ReservasjonApi() }
                     }
                 }
             }

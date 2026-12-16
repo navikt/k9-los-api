@@ -12,7 +12,7 @@ import no.nav.k9.los.infrastruktur.rest.område
 import org.koin.ktor.ext.inject
 import java.util.UUID
 
-fun Route.DriftsmeldingerApisNy() {
+fun Route.DriftsmeldingerApi() {
     val requestContextService by inject<RequestContextService>()
     val pepClient by inject<IPepClient>()
     val driftsmeldingTjeneste by inject<DriftsmeldingTjeneste>()

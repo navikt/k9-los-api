@@ -36,7 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class OppgaveKoSaksbehandlerApisNyTest {
+class OppgaveKoSaksbehandlerApiTest {
     private val pepClient = mockk<IPepClient>()
     private val tjeneste = mockk<OppgaveKoTjeneste>()
     private val sti = "/api/fleromrade"
@@ -147,7 +147,7 @@ class OppgaveKoSaksbehandlerApisNyTest {
             routing {
                 route(sti) {
                     områdeApi {
-                        route("oppgaveko") { OppgaveKoSaksbehandlerApisNy() }
+                        route("oppgaveko") { OppgaveKoSaksbehandlerApi() }
                     }
                 }
                 route("openapi.json") { openApi() }

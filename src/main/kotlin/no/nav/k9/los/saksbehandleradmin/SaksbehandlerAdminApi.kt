@@ -12,7 +12,7 @@ import no.nav.k9.los.infrastruktur.rest.RequestContextService
 import no.nav.k9.los.infrastruktur.rest.område
 import org.koin.ktor.ext.inject
 
-internal fun Route.SaksbehandlerAdminApisNy() {
+internal fun Route.SaksbehandlerAdminApi() {
     val requestContextService by inject<RequestContextService>()
     val saksbehandlerAdminTjeneste by inject<SaksbehandlerAdminTjeneste>()
     val pepClient by inject<IPepClient>()

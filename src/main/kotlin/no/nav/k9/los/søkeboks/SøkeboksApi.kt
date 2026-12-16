@@ -12,7 +12,7 @@ import no.nav.k9.los.infrastruktur.rest.område
 import org.koin.ktor.ext.inject
 
 
-fun Route.SøkeboksApiNy() {
+fun Route.SøkeboksApi() {
     val søkeboksTjeneste by inject<SøkeboksTjeneste>()
     val requestContextService by inject<RequestContextService>()
     val pepClient by inject<IPepClient>()

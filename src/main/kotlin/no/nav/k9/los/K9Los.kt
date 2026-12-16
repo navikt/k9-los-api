@@ -43,12 +43,14 @@ import no.nav.k9.los.domeneadaptere.eventlager.EventlagerApi
 import no.nav.k9.los.domeneadaptere.eventmottak.kafka.KafkaConsumerLifecycleService
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.EventTilOppgaveAdapter
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.HistorikkvaskTjeneste
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.K9sakBehandlingsoppfriskingJobb
 import no.nav.k9.los.domeneadaptere.k9.refreshk9sakoppgaver.RefreshK9v3
 import no.nav.k9.los.domeneadaptere.statistikk.OppgavestatistikkTjeneste
 import no.nav.k9.los.domeneadaptere.statistikk.StatistikkApi
-import no.nav.k9.los.driftsmelding.DriftsmeldingerApis
-import no.nav.k9.los.driftsmelding.DriftsmeldingerApisNy
+import no.nav.k9.los.driftsmelding.DriftsmeldingerApi
 import no.nav.k9.los.forvaltning.K9ForvaltningApis
 import no.nav.k9.los.infrastruktur.abac.SifAbacPdpUtilgjengeligException
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
@@ -63,39 +65,28 @@ import no.nav.k9.los.infrastruktur.rest.OmrådeUrlSegment
 import no.nav.k9.los.infrastruktur.rest.områdeApi
 import no.nav.k9.los.infrastruktur.utils.IkkeImplementertException
 import no.nav.k9.los.innloggetbruker.InnloggetBrukerApi
-import no.nav.k9.los.innloggetbruker.InnloggetBrukerApiNy
 import no.nav.k9.los.innloggetbruker.InnloggetBrukersOmråderApi
 import no.nav.k9.los.ko.KøpåvirkendeHendelse
-import no.nav.k9.los.ko.OppgaveKoApis
-import no.nav.k9.los.ko.OppgaveKoAvdelingslederApisNy
-import no.nav.k9.los.ko.OppgaveKoSaksbehandlerApisNy
+import no.nav.k9.los.ko.OppgaveKoAvdelingslederApi
+import no.nav.k9.los.ko.OppgaveKoSaksbehandlerApi
 import no.nav.k9.los.lagretsok.LagretSøkApi
-import no.nav.k9.los.lagretsok.LagretSøkApiNy
-import no.nav.k9.los.nøkkeltall.K9NøkkeltallApis
 import no.nav.k9.los.nøkkeltall.AvdelingslederNøkkeltallApis
 import no.nav.k9.los.nøkkeltall.SaksbehandlerNøkkeltallApi
 import no.nav.k9.los.nøkkeltall.avdelingsleder.inngangogferdigstilte.InngangOgFerdigstilteService
 import no.nav.k9.los.nøkkeltall.avdelingsleder.statusfordeling.StatusFordelingService
-import no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.K9NyeOgFerdigstilteApi
 import no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.K9NyeOgFerdigstilteService
 import no.nav.k9.los.nøkkeltall.saksbehandler.nyeogferdigstilte.NyeOgFerdigstilteService
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
-import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryApis
-import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryApisNy
-import no.nav.k9.los.reservasjon.ReservasjonAdminApiNy
-import no.nav.k9.los.reservasjon.ReservasjonApis
-import no.nav.k9.los.reservasjon.ReservasjonApisNy
-import no.nav.k9.los.saksbehandleradmin.SaksbehandlerAdminApis
-import no.nav.k9.los.saksbehandleradmin.SaksbehandlerAdminApisNy
+import no.nav.k9.los.oppgaveuthenting.query.OppgaveQueryApi
+import no.nav.k9.los.reservasjon.ReservasjonAdminApi
+import no.nav.k9.los.reservasjon.ReservasjonApi
+import no.nav.k9.los.saksbehandleradmin.SaksbehandlerAdminApi
 import no.nav.k9.los.sisteoppgaver.SisteOppgaverApi
-import no.nav.k9.los.sisteoppgaver.SisteOppgaverApiNy
-import no.nav.k9.los.søkeboks.K9SøkeboksApi
-import no.nav.k9.los.søkeboks.SøkeboksApiNy
-import no.nav.k9.los.tjenester.mock.localSetup
+import no.nav.k9.los.søkeboks.SøkeboksApi
 import no.nav.k9.los.tjenester.mock.TestdataTjeneste
+import no.nav.k9.los.tjenester.mock.localSetup
 import no.nav.k9.los.tjenester.mock.testdataApi
 import no.nav.k9.los.uttrekk.UttrekkApi
-import no.nav.k9.los.uttrekk.UttrekkApiNy
 import no.nav.k9.los.uttrekk.UttrekkJobb
 import org.koin.core.Koin
 import org.koin.core.qualifier.named
@@ -105,9 +96,6 @@ import java.time.Duration
 import java.util.*
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.AvpOmrådesetup as AvpOmrådesetup
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.K9Områdesetup as K9Områdesetup
-import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.UngOmrådesetup as UngOmrådesetup
 
 fun main(args: Array<String>): Unit = EngineMain.main(args)
 
@@ -295,11 +283,11 @@ private fun Route.api(eksponerSwagger: Boolean, eksponerTestdata: Boolean = fals
             )
         }
     }
-    legacyApi()
+    forvaltningApi()
     flerområdeApi()
 }
 
-private fun Route.legacyApi() {
+private fun Route.forvaltningApi() {
     route("k9/los/api", {
         specName = "forvaltning"
     }) {
@@ -309,28 +297,6 @@ private fun Route.legacyApi() {
                 K9ForvaltningApis()
                 route("eventlager") { EventlagerApi() }
                 route("statistikk") { StatistikkApi() }
-            }
-        }
-    }
-    route("api", { hidden = true }) {
-        områdeApi(Områder.K9) {
-            route("driftsmeldinger") { DriftsmeldingerApis() }
-            route("saksbehandler") {
-                route("oppgaver") { ReservasjonApis() }
-            }
-            route("avdelingsleder") { SaksbehandlerAdminApis() }
-
-            InnloggetBrukerApi()
-
-            route("ny-oppgavestyring") {
-                route("ko") { OppgaveKoApis() }
-                route("oppgave") { OppgaveQueryApis() }
-                route("sok") { K9SøkeboksApi() }
-                route("nokkeltall") { K9NøkkeltallApis() }
-                route("siste-oppgaver") { SisteOppgaverApi() }
-                route("nye-og-ferdigstilte") { K9NyeOgFerdigstilteApi() }
-                route("lagret-sok") { LagretSøkApi() }
-                route("uttrekk") { UttrekkApi() }
             }
         }
     }
@@ -351,25 +317,25 @@ private fun Route.flerområdeApi() {
             }
         }) {
             områdeApi {
-                route("innlogget-bruker", { tags("Innlogget bruker") }) { InnloggetBrukerApiNy() }
-                route("driftsmeldinger", { tags("Driftsmelding") }) { DriftsmeldingerApisNy() }
+                route("innlogget-bruker", { tags("Innlogget bruker") }) { InnloggetBrukerApi() }
+                route("driftsmeldinger", { tags("Driftsmelding") }) { DriftsmeldingerApi() }
 
                 route("saksbehandler") {
-                    route("sok", { tags("Saksbehandler / Søkeboks") }) { SøkeboksApiNy() }
-                    route("oppgaveko", { tags("Saksbehandler / Oppgavekøer") }) { OppgaveKoSaksbehandlerApisNy() }
-                    route("reservasjoner", { tags("Saksbehandler / Reservasjoner") }) { ReservasjonApisNy() }
-                    route("siste-oppgaver", { tags("Saksbehandler / Siste oppgaver") }) { SisteOppgaverApiNy() }
+                    route("sok", { tags("Saksbehandler / Søkeboks") }) { SøkeboksApi() }
+                    route("oppgaveko", { tags("Saksbehandler / Oppgavekøer") }) { OppgaveKoSaksbehandlerApi() }
+                    route("reservasjoner", { tags("Saksbehandler / Reservasjoner") }) { ReservasjonApi() }
+                    route("siste-oppgaver", { tags("Saksbehandler / Siste oppgaver") }) { SisteOppgaverApi() }
                     route("nokkeltall", { tags("Saksbehandler / Nøkkeltall") }) { SaksbehandlerNøkkeltallApi() }
                 }
 
                 route("avdelingsleder") {
-                    route("saksbehandler-admin", { tags("Avdelingsleder / Saksbehandler admin") }) { SaksbehandlerAdminApisNy() }
-                    route("reservasjon-admin", { tags("Avdelingsleder / Reservasjoner") }) { ReservasjonAdminApiNy() }
-                    route("oppgaveko", { tags("Avdelingsleder / Oppgavekøer") }) { OppgaveKoAvdelingslederApisNy() }
+                    route("saksbehandler-admin", { tags("Avdelingsleder / Saksbehandler admin") }) { SaksbehandlerAdminApi() }
+                    route("reservasjon-admin", { tags("Avdelingsleder / Reservasjoner") }) { ReservasjonAdminApi() }
+                    route("oppgaveko", { tags("Avdelingsleder / Oppgavekøer") }) { OppgaveKoAvdelingslederApi() }
                     route("nokkeltall", { tags("Avdelingsleder / Nøkkeltall") }) { AvdelingslederNøkkeltallApis() }
-                    route("lagret-sok", { tags("Avdelingsleder / Lagrede søk") }) { LagretSøkApiNy() }
-                    route("uttrekk", { tags("Avdelingsleder / Uttrekk") }) { UttrekkApiNy() }
-                    route("query", { tags("Avdelingsleder / Query") }) { OppgaveQueryApisNy() }
+                    route("lagret-sok", { tags("Avdelingsleder / Lagrede søk") }) { LagretSøkApi() }
+                    route("uttrekk", { tags("Avdelingsleder / Uttrekk") }) { UttrekkApi() }
+                    route("query", { tags("Avdelingsleder / Query") }) { OppgaveQueryApi() }
                 }
             }
         }

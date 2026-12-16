@@ -4,7 +4,6 @@ import kotliquery.*
 import no.nav.k9.los.infrastruktur.db.TransactionalManager
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
-import org.apache.commons.text.similarity.LevenshteinDistance
 import java.util.*
 import javax.sql.DataSource
 
@@ -351,54 +350,6 @@ class SaksbehandlerRepository(
                     mapSaksbehandler(row)
                 }.asList
         )
-    }
-
-    fun sokSaksbehandler(søkestreng: String, område: Områder, skjermet: Boolean): Saksbehandler {
-        val alleSaksbehandlere = hentAlleSaksbehandlere(område, skjermet)
-
-        fun levenshtein(lhs: CharSequence, rhs: CharSequence): Double {
-            return LevenshteinDistance.getDefaultInstance().apply(lhs, rhs).toDouble()
-        }
-
-        var d = Double.MAX_VALUE
-        var i = -1
-        for ((index, saksbehandler) in alleSaksbehandlere.withIndex()) {
-            if (saksbehandler.navident == null) {
-                continue
-            }
-            if (saksbehandler.navn != null && saksbehandler.navn.lowercase(Locale.getDefault())
-                    .contains(søkestreng, true)
-            ) {
-                i = index
-                break
-            }
-
-            var distance = levenshtein(
-                søkestreng.lowercase(Locale.getDefault()),
-                saksbehandler.navident.lowercase(Locale.getDefault())
-            )
-            if (distance < d) {
-                d = distance
-                i = index
-            }
-            distance = levenshtein(
-                søkestreng.lowercase(Locale.getDefault()),
-                saksbehandler.navn?.lowercase(Locale.getDefault()) ?: ""
-            )
-            if (distance < d) {
-                d = distance
-                i = index
-            }
-            distance = levenshtein(
-                søkestreng.lowercase(Locale.getDefault()),
-                saksbehandler.epost.lowercase(Locale.getDefault())
-            )
-            if (distance < d) {
-                d = distance
-                i = index
-            }
-        }
-        return alleSaksbehandlere[i]
     }
 
     private fun mapSaksbehandler(row: Row): Saksbehandler {

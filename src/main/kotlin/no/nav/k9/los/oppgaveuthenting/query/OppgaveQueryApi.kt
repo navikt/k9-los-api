@@ -13,7 +13,7 @@ import no.nav.k9.los.oppgaveuthenting.query.dto.felter.Oppgavefelt
 import no.nav.k9.los.oppgaveuthenting.query.dto.query.OppgaveQuery
 import org.koin.ktor.ext.inject
 
-fun Route.OppgaveQueryApisNy() {
+fun Route.OppgaveQueryApi() {
     val requestContextService by inject<RequestContextService>()
     val oppgaveQueryService by inject<OppgaveQueryService>()
     val pepClient by inject<IPepClient>()

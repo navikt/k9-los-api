@@ -9,7 +9,7 @@ import no.nav.k9.los.infrastruktur.rest.RequestContextService
 import no.nav.k9.los.infrastruktur.rest.område
 import org.koin.ktor.ext.inject
 
-internal fun Route.ReservasjonAdminApiNy() {
+internal fun Route.ReservasjonAdminApi() {
     val requestContextService by inject<RequestContextService>()
     val pepClient by inject<IPepClient>()
     val reservasjonApisTjeneste by inject<ReservasjonApisTjeneste>()
