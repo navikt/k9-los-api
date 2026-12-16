@@ -172,11 +172,12 @@ class SøkeboksTjenesteTest {
     }
 
     @Test
-    fun `åpen oppgave styrer saken selv om uavklart kommer først`() = runTest {
+    fun `åpen oppgave styrer saken selv om ventende og uavklart kommer først`() = runTest {
+        val venter = oppgave("venter", "SAK-1", Oppgavestatus.VENTER)
         val uavklart = oppgave("uavklart", "SAK-1", Oppgavestatus.UAVKLART)
         val åpen = oppgave("åpen", "SAK-1", Oppgavestatus.AAPEN)
 
-        assertThat(oppgaverISammendrag(uavklart, åpen)).containsExactly(åpen)
+        assertThat(oppgaverISammendrag(venter, uavklart, åpen)).containsExactly(åpen)
     }
 
     @Test
