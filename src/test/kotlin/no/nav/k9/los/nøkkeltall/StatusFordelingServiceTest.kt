@@ -156,7 +156,7 @@ class StatusFordelingServiceTest {
         assertEquals(listOf("venter"), kort[1].linjer.map { it.visningsnavn })
         assertTrue(kort[2].linjer.isEmpty())
         assertEquals(
-            listOf(BehandlingType.KLAGE.kode, BehandlingType.ANKE.kode),
+            listOf(BehandlingType.KLAGE.kode),
             kort[1].bunnlinje.kildespørring.filter("behandlingTypekode").verdi,
         )
         assertEquals(

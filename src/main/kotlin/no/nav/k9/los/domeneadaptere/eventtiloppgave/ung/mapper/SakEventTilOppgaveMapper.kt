@@ -64,13 +64,10 @@ object SakEventTilOppgaveMapper {
             BehandlingType.REVURDERING ->
                 UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENORDINÆR
 
-            BehandlingType.KLAGE,
-            BehandlingType.ANKE ->
+            BehandlingType.KLAGE ->
                 UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE
 
-            BehandlingType.TILBAKEKREVING,
-            BehandlingType.REVURDERING_TILBAKEKREVING,
-            BehandlingType.UDEFINERT -> throw IllegalStateException("Ugyldig behandlingstype for UNGSAK event: ${event.behandlingTypeKode}")
+            else -> throw IllegalStateException("Ugyldig behandlingstype for UNGSAK event: ${event.behandlingTypeKode}")
         }
     }
 
@@ -157,9 +154,6 @@ object SakEventTilOppgaveMapper {
                 "påklagdBehandlingTypeKode mangler for behandlingstype ${behandlingstype.kode}"
             }
             verdier[Behandling.PÅKLAGDBEHANDLINGTYPEKODE] = BehandlingType.fraKode(påklagdBehandlingTypeKode)
-        }
-        if (behandlingstype == BehandlingType.ANKE) {
-            throw IllegalStateException("Behandlingstype ANKE skal ikke forekomme i ung-sak event")
         }
         verdier[Behandling.STATUS] = BehandlingStatus.fraKode(event.behandlingStatus)
         verdier[Behandling.STEG] = event.behandlingSteg
