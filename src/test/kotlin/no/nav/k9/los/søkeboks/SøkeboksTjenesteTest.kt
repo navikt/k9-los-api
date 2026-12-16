@@ -1,6 +1,8 @@
 package no.nav.k9.los.søkeboks
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
@@ -169,6 +171,82 @@ class SøkeboksTjenesteTest {
         coVerify { builder wasNot Called }
     }
 
+    @Test
+    fun `åpen oppgave styrer saken selv om uavklart kommer først`() = runTest {
+        val uavklart = oppgave("uavklart", "SAK-1", Oppgavestatus.UAVKLART)
+        val åpen = oppgave("åpen", "SAK-1", Oppgavestatus.AAPEN)
+
+        assertThat(oppgaverISammendrag(uavklart, åpen)).containsExactly(åpen)
+    }
+
+    @Test
+    fun `ventende oppgave styrer saken foran uavklart og lukket`() = runTest {
+        val lukket = oppgave("lukket", "SAK-1", Oppgavestatus.LUKKET)
+        val uavklart = oppgave("uavklart", "SAK-1", Oppgavestatus.UAVKLART)
+        val venter = oppgave("venter", "SAK-1", Oppgavestatus.VENTER)
+
+        assertThat(oppgaverISammendrag(lukket, uavklart, venter)).containsExactly(venter)
+    }
+
+    @Test
+    fun `uavklart oppgave styrer saken foran lukket`() = runTest {
+        val lukket = oppgave("lukket", "SAK-1", Oppgavestatus.LUKKET)
+        val uavklart = oppgave("uavklart", "SAK-1", Oppgavestatus.UAVKLART)
+
+        assertThat(oppgaverISammendrag(lukket, uavklart)).containsExactly(uavklart)
+    }
+
+    @Test
+    fun `første oppgave beholdes når alle i saken har lik status`() = runTest {
+        val førsteLukket = oppgave("lukket-1", "SAK-1", Oppgavestatus.LUKKET)
+        val andreLukket = oppgave("lukket-2", "SAK-1", Oppgavestatus.LUKKET)
+
+        assertThat(oppgaverISammendrag(førsteLukket, andreLukket)).containsExactly(førsteLukket)
+    }
+
+    @Test
+    fun `hver sak får sin egen oppgave`() = runTest {
+        val sak1Lukket = oppgave("sak1-lukket", "SAK-1", Oppgavestatus.LUKKET)
+        val sak2Uavklart = oppgave("sak2-uavklart", "SAK-2", Oppgavestatus.UAVKLART)
+        val sak1Åpen = oppgave("sak1-åpen", "SAK-1", Oppgavestatus.AAPEN)
+        val sak2Åpen = oppgave("sak2-åpen", "SAK-2", Oppgavestatus.AAPEN)
+
+        assertThat(oppgaverISammendrag(sak1Lukket, sak2Uavklart, sak1Åpen, sak2Åpen))
+            .containsExactlyInAnyOrder(sak1Åpen, sak2Åpen)
+    }
+
+    @Test
+    fun `oppgaver uten saksnummer slås ikke sammen`() = runTest {
+        val utenSak1 = oppgave("uten-sak-1", null, Oppgavestatus.LUKKET)
+        val utenSak2 = oppgave("uten-sak-2", null, Oppgavestatus.AAPEN)
+        val medSak = oppgave("med-sak", "SAK-1", Oppgavestatus.AAPEN)
+
+        assertThat(oppgaverISammendrag(utenSak1, utenSak2, medSak))
+            .containsExactlyInAnyOrder(utenSak1, utenSak2, medSak)
+    }
+
+    /** Kjører et saksøk i K9 og returnerer oppgavene som sendes videre til sammendraget. */
+    private suspend fun oppgaverISammendrag(vararg oppgaver: Oppgave): List<Oppgave> {
+        val query = mockk<OppgaveQueryService>()
+        val pdl = mockk<IPdlService>()
+        val pep = mockk<IPepClient>()
+        val builder = mockk<OppgaveSammendragDtoBuilder>()
+        val sendtTilSammendrag = slot<List<Oppgave>>()
+        every { query.queryForOppgave(any()) } returns oppgaver.toList()
+        coEvery { pep.tilganger(Områder.K9) } returns Tilganger(true, false, false, false, false)
+        coEvery { pep.harTilgangTilOppgaveV3(any<Områder>(), any<IIdToken>(), any(), any()) } returns true
+        coEvery { pdl.person("aktor-1") } returns PersonPdlResponse(false, person())
+        coEvery { builder.bygg(capture(sendtTilSammendrag), any()) } returns emptyList()
+        val tjeneste = SøkeboksTjeneste(
+            pdl, pep, builder, query,
+            Oppgavesøkere(K9Oppgavesøk(), AktivitetspengerOppgavesøk(), UngOppgavesøk()),
+        )
+
+        tjeneste.finnOppgaverSammendrag(Områder.K9, IdTokenLocal(), "SAK-1")
+
+        return sendtTilSammendrag.captured
+    }
+
     private fun identifikatorRespons(aktørId: String) = PdlResponse(
         false,
         AktøridPdl(
@@ -182,7 +260,7 @@ class SøkeboksTjenesteTest {
 
     private fun oppgave(
         eksternId: String,
-        saksnummer: String,
+        saksnummer: String?,
         status: Oppgavestatus,
         ytelse: String = "PSB",
         område: Områder = Områder.K9,
@@ -193,9 +271,9 @@ class SøkeboksTjenesteTest {
         every { oppgavetype.oppgavebehandlingsUrlTemplate } returns null
         return Oppgave(
             eksternId, "1", eksternId, oppgavetype, status, LocalDateTime.now(),
-            listOf(
+            listOfNotNull(
                 Oppgavefelt("aktorId", område, false, false, "aktor-1", null),
-                Oppgavefelt("saksnummer", område, false, false, saksnummer, null),
+                saksnummer?.let { Oppgavefelt("saksnummer", område, false, false, it, null) },
                 Oppgavefelt("ytelsestype", område, false, false, ytelse, null),
             ),
         )
