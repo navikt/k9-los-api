@@ -96,15 +96,26 @@ class SøkeboksTjeneste(
         )
     }
 
-    /** Beholder den åpne oppgaven per sak, eller den første dersom alle er lukket. */
+    /**
+     * Beholder én oppgave per sak, valgt etter status: åpen, venter, uavklart, lukket.
+     * Ved lik status beholdes den første.
+     */
     private fun énOppgavePerSak(oppgaver: List<Oppgave>, adapter: Oppgavesøk): List<Oppgave> {
         val (oppgaverMedSak, oppgaverUtenSak) = oppgaver.partition { adapter.saksnummer(it) != null }
 
         val filtrerteMedSak = oppgaverMedSak.groupBy { adapter.saksnummer(it)!! }.values.map { oppgaverISak ->
-            oppgaverISak.find { it.status != Oppgavestatus.LUKKET }
-                ?: oppgaverISak.first()
+            oppgaverISak.minBy { statusprioritet.indexOf(it.status) }
         }
 
         return oppgaverUtenSak + filtrerteMedSak
+    }
+
+    private companion object {
+        val statusprioritet = listOf(
+            Oppgavestatus.AAPEN,
+            Oppgavestatus.VENTER,
+            Oppgavestatus.UAVKLART,
+            Oppgavestatus.LUKKET,
+        )
     }
 }
