@@ -537,7 +537,7 @@ object localSetup : KoinComponent {
     }
 
     /**
-     * Mottaket støtter ikke klage og anke for aktivitetspenger ennå (se EventTilOppgave.kt).
+     * Mottaket støtter ikke klage for aktivitetspenger ennå (se EventTilOppgave.kt).
      * Eventene lagres, men blir ikke til oppgaver før det er på plass.
      */
     fun initAktivitetspengerKlageoppgaver(antall: Int) {
@@ -572,7 +572,6 @@ object localSetup : KoinComponent {
         for (i in 0..<antall) {
             val opprettet = nå.minusDays(Random.nextLong(0, 40))
             val aksjonspunkt = aksjonspunkter[i % aksjonspunkter.size]
-            val behandlingType = if (i % 5 == 4) UngBehandlingType.ANKE else UngBehandlingType.KLAGE
             val event = UngSakEventDto(
                 eksternId = UUID.randomUUID(),
                 fagsystem = UngFagsystem.UNG_SAK,
@@ -585,7 +584,8 @@ object localSetup : KoinComponent {
                 behandlendeEnhet = behandlendeEnhet(),
                 resultatType = UngBehandlingResultatType.IKKE_FASTSATT.kode,
                 ytelseTypeKode = ytelse.kode,
-                behandlingTypeKode = behandlingType.kode,
+                behandlingTypeKode = UngBehandlingType.KLAGE.kode,
+                påklagdBehandlingTypeKode = UngBehandlingType.FØRSTEGANGSSØKNAD.kode,
                 opprettetBehandling = opprettet,
                 aksjonspunktTilstander = listOf(
                     UngAksjonspunktTilstandDto(

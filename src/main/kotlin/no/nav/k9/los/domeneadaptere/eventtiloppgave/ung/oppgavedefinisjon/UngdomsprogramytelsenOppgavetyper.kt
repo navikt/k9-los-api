@@ -63,6 +63,7 @@ object UngdomsprogramytelsenOppgavetyper : Oppgavetypekatalog(Ungdomsprogramytel
         valgfri(Aksjonspunkt.FREMTIDIG)
         valgfri(Behandling.ARSAK)
         påkrevd(Behandling.RESULTATTYPE)
+        påkrevd(Behandling.PÅKLAGDBEHANDLINGTYPEKODE)
         valgfri(Soknad.NYE_KRAV)
         valgfri(Vedtak.DATO)
         påkrevd(Vedtak.TOTRINNSKONTROLL)
