@@ -6,8 +6,12 @@ import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.punsj.K9PunsjEventDto
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9FagsakYtelseType
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9Oppgavetypenavn
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.oppgavedefinisjon.K9Felter
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.oppgavedefinisjon.K9Oppgavetyper
 import no.nav.k9.los.kodeverk.BehandlingType
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
+import no.nav.k9.los.oppgavedefinisjon.typesikker.Feltverdier
+import no.nav.k9.los.oppgavedefinisjon.typesikker.hent
 import no.nav.k9.los.oppgavemottak.*
 
 object PunsjEventTilOppgaveMapper {
@@ -69,59 +73,25 @@ object PunsjEventTilOppgaveMapper {
         event: K9PunsjEventDto,
         forrigeOppgave: OppgaveV3?
     ): List<OppgaveFeltverdiDto> {
-        val journalførtTidspunkt = forrigeOppgave?.hentVerdi("journalfortTidspunkt") ?: event.journalførtTidspunkt?.toString()
+        val verdier = Feltverdier(K9Oppgavetyper.PUNSJ)
+        val journalførtTidspunkt =
+            forrigeOppgave?.hent(K9Felter.Punsj.journalfortTidspunkt) ?: event.journalførtTidspunkt
 
-        return listOfNotNull(
-            event.aktørId?.let {
-                OppgaveFeltverdiDto(
-                    nøkkel = "aktorId",
-                    verdi = it.aktørId,
-                )
-            },
-            event.pleietrengendeAktørId?.let {
-                OppgaveFeltverdiDto(
-                    nøkkel = "pleietrengendeAktorId",
-                    verdi = it,
-                )
-            },
-            OppgaveFeltverdiDto(
-                nøkkel = "behandlingTypekode",
-                verdi = event.type ?: forrigeOppgave?.hentVerdi("behandlingTypekode") ?: BehandlingType.UKJENT.kode,
-            ),
-            OppgaveFeltverdiDto(
-                nøkkel = "ytelsestype",
-                verdi = event.ytelse ?: forrigeOppgave?.hentVerdi("ytelsestype") ?: K9FagsakYtelseType.UKJENT.kode,
-            ),
-            event.ferdigstiltAv?.let {
-                OppgaveFeltverdiDto(
-                    nøkkel = "ansvarligSaksbehandler",
-                    verdi = it,
-                )
-            },
-            OppgaveFeltverdiDto(
-                nøkkel = "journalpostId",
-                verdi = event.journalpostId.verdi.toString(),
-            ),
-            OppgaveFeltverdiDto(
-                nøkkel = "journalfortTidspunkt",
-                verdi = journalførtTidspunkt,
-            ),
-            OppgaveFeltverdiDto(
-                nøkkel = "journalfort",
-                verdi = (journalførtTidspunkt != null).toString(),
-            ),
-            OppgaveFeltverdiDto(
-                nøkkel = "registrertDato",
-                verdi = forrigeOppgave?.hentVerdi("registrertDato") ?: event.eventTid.toString(),
-            ),
-            OppgaveFeltverdiDto(
-                nøkkel = "mottattDato",
-                verdi = forrigeOppgave?.hentVerdi("mottattDato") ?: event.eventTid.toString(),
-            ),
-            OppgaveFeltverdiDto(
-                nøkkel = "helautomatiskBehandlet",
-                verdi = "false"
-            )
-        )
+        event.aktørId?.let { verdier[K9Felter.Sak.aktorId] = it.aktørId }
+        event.pleietrengendeAktørId?.let { verdier[K9Felter.Sak.pleietrengendeAktorId] = it }
+        verdier[K9Felter.Behandling.behandlingTypekode] =
+            event.type ?: forrigeOppgave?.hent(K9Felter.Behandling.behandlingTypekode) ?: BehandlingType.UKJENT.kode
+        verdier[K9Felter.Sak.ytelsestype] =
+            event.ytelse ?: forrigeOppgave?.hent(K9Felter.Sak.ytelsestype) ?: K9FagsakYtelseType.UKJENT.kode
+        event.ferdigstiltAv?.let { verdier[K9Felter.Saksbehandling.ansvarligSaksbehandler] = it }
+        verdier[K9Felter.Punsj.journalpostId] = event.journalpostId.verdi.toString()
+        verdier[K9Felter.Punsj.journalfortTidspunkt] = journalførtTidspunkt
+        verdier[K9Felter.Punsj.journalfort] = journalførtTidspunkt != null
+        verdier[K9Felter.Sak.registrertDato] =
+            forrigeOppgave?.hent(K9Felter.Sak.registrertDato) ?: event.eventTid
+        verdier[K9Felter.Sak.mottattDato] =
+            forrigeOppgave?.hent(K9Felter.Sak.mottattDato) ?: event.eventTid
+        verdier[K9Felter.Behandling.helautomatiskBehandlet] = false
+        return verdier.tilDto()
     }
 }

@@ -3,8 +3,16 @@ package no.nav.k9.los.oppgavedefinisjon.typesikker
 import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavefeltDto
 import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavetypeDto
 import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavetyperDto
+import no.nav.k9.los.oppgavemottak.feltutlederforlagring.Feltutleder
+import kotlin.reflect.KClass
 
-class Oppgavefelt(val felt: Felt<*>, val visPåOppgave: Boolean, val påkrevd: Boolean, val defaultverdi: String? = null)
+class Oppgavefelt(
+    val felt: Felt<*>,
+    val visPåOppgave: Boolean,
+    val påkrevd: Boolean,
+    val defaultverdi: String? = null,
+    val feltutlederForLagring: KClass<out Feltutleder>? = null,
+)
 
 class Oppgavefeltbygger internal constructor() {
     internal val felter = linkedMapOf<String, Oppgavefelt>()
@@ -12,10 +20,35 @@ class Oppgavefeltbygger internal constructor() {
     /**
      * [defaultverdi] må oppgis når et felt blir påkrevd på en oppgavetype som allerede har oppgaver.
      */
-    fun <T : Any> påkrevd(felt: Felt<T>, visPåOppgave: Boolean = true, defaultverdi: T? = null) =
-        leggTil(Oppgavefelt(felt, visPåOppgave, påkrevd = true, defaultverdi = defaultverdi?.let(felt.serialiser)))
+    fun <T : Any> påkrevd(
+        felt: Felt<T>,
+        visPåOppgave: Boolean = true,
+        defaultverdi: T? = null,
+        feltutlederForLagring: KClass<out Feltutleder>? = null,
+    ) = leggTil(
+        Oppgavefelt(
+            felt,
+            visPåOppgave,
+            påkrevd = true,
+            defaultverdi = defaultverdi?.let(felt.serialiser),
+            feltutlederForLagring = feltutlederForLagring,
+        )
+    )
 
-    fun valgfri(felt: Felt<*>, visPåOppgave: Boolean = true) = leggTil(Oppgavefelt(felt, visPåOppgave, påkrevd = false))
+    fun <T : Any> valgfri(
+        felt: Felt<T>,
+        visPåOppgave: Boolean = true,
+        defaultverdi: T? = null,
+        feltutlederForLagring: KClass<out Feltutleder>? = null,
+    ) = leggTil(
+        Oppgavefelt(
+            felt,
+            visPåOppgave,
+            påkrevd = false,
+            defaultverdi = defaultverdi?.let(felt.serialiser),
+            feltutlederForLagring = feltutlederForLagring,
+        )
+    )
 
     fun inkluder(sett: Oppgavefeltsett) = sett.felter.forEach(::leggTil)
 
@@ -46,7 +79,13 @@ class Oppgavetypedefinisjon(
             requireNotNull(frontendUrl) { "Oppgavetype $id har behandlings-URL, men frontendUrl er ikke oppgitt" }
         ),
         oppgavefelter = felter.map {
-            OppgavefeltDto(it.felt.id, visPåOppgave = it.visPåOppgave, påkrevd = it.påkrevd, defaultverdi = it.defaultverdi)
+            OppgavefeltDto(
+                it.felt.id,
+                visPåOppgave = it.visPåOppgave,
+                påkrevd = it.påkrevd,
+                defaultverdi = it.defaultverdi,
+                feltutlederForLagring = it.feltutlederForLagring?.java?.canonicalName,
+            )
         }.toSet(),
     )
 }
@@ -58,7 +97,10 @@ abstract class Oppgavetypekatalog(private val feltkatalog: Feltkatalog) {
         oppgavetyper.firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("Oppgavetype $id er ikke definert for ${feltkatalog.område}")
 
-    fun tilDto(frontendUrl: String? = null): OppgavetyperDto {
+    fun tilDto(frontendUrl: String? = null): OppgavetyperDto =
+        katalogTilDto { frontendUrl }
+
+    protected fun katalogTilDto(frontendUrlFor: (Oppgavetypedefinisjon) -> String?): OppgavetyperDto {
         val kjenteFelter = feltkatalog.felter.toSet()
         oppgavetyper.forEach { oppgavetype ->
             val ukjente = oppgavetype.felter.map { it.felt }.filterNot { it in kjenteFelter }
@@ -68,7 +110,7 @@ abstract class Oppgavetypekatalog(private val feltkatalog: Feltkatalog) {
         }
         return OppgavetyperDto(
             område = feltkatalog.område,
-            oppgavetyper = oppgavetyper.map { it.tilDto(frontendUrl) }.toSet(),
+            oppgavetyper = oppgavetyper.map { it.tilDto(frontendUrlFor(it)) }.toSet(),
         )
     }
 }

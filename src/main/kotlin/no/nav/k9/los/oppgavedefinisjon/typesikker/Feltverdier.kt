@@ -15,6 +15,14 @@ class Feltverdier(private val oppgavetype: Oppgavetypedefinisjon) {
         sett(felt, verdier.map(felt.serialiser).ifEmpty { listOf(null) })
     }
 
+    fun <T : Any> settFlere(felt: Enkeltfelt<T>, verdier: List<T>) {
+        sett(felt, verdier.map(felt.serialiser).ifEmpty { listOf(null) })
+    }
+
+    fun <T : Any> settMedNulltekst(felt: Enkeltfelt<T>, verdi: T?) {
+        sett(felt, listOf(verdi?.let(felt.serialiser) ?: "null"))
+    }
+
     private fun sett(felt: Felt<*>, serialisert: List<String?>) {
         require(oppgavetype.inneholder(felt)) { "Feltet ${felt.id} er ikke definert for oppgavetype ${oppgavetype.id}" }
         verdier[felt] = serialisert
