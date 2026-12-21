@@ -9,7 +9,11 @@ import no.nav.k9.los.kodeverk.AksjonspunktStatus
 import no.nav.k9.los.kodeverk.AksjonspunktStatus.OPPRETTET
 import no.nav.k9.los.kodeverk.BehandlingStatus
 import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.oppgavedefinisjon.K9Felter
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.oppgavedefinisjon.K9Oppgavetyper
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
+import no.nav.k9.los.oppgavedefinisjon.typesikker.Feltverdier
+import no.nav.k9.los.oppgavedefinisjon.typesikker.hent
 import no.nav.k9.los.oppgavemottak.*
 import org.jetbrains.annotations.VisibleForTesting
 import java.time.temporal.ChronoUnit
@@ -120,195 +124,96 @@ object TilbakeEventTilOppgaveMapper {
         event: K9TilbakeEventDto,
         forrigeOppgave: OppgaveV3?
     ): List<OppgaveFeltverdiDto> {
-        val oppgaveFeltverdiDtos = mapEnkeltverdier(event, forrigeOppgave)
+        val verdier = Feltverdier(K9Oppgavetyper.TILBAKE)
+        mapEnkeltverdier(event, forrigeOppgave, verdier)
 
-        utledAksjonspunkter(event, oppgaveFeltverdiDtos)
-        utledUtførteAksjonspunkter(event, oppgaveFeltverdiDtos)
-        utledAvbrutteAksjonspunkter(event, oppgaveFeltverdiDtos)
-        utledAutomatiskBehandletFlagg(event, forrigeOppgave, oppgaveFeltverdiDtos)
-        return oppgaveFeltverdiDtos
+        utledAksjonspunkter(event, verdier)
+        utledUtførteAksjonspunkter(event, verdier)
+        utledAvbrutteAksjonspunkter(event, verdier)
+        utledAutomatiskBehandletFlagg(event, verdier)
+        return verdier.tilDto()
     }
 
     private fun mapEnkeltverdier(
         event: K9TilbakeEventDto,
-        forrigeOppgave: OppgaveV3?
-    ) = mutableListOf(
-        OppgaveFeltverdiDto(
-            nøkkel = "liggerHosBeslutter",
-            verdi = erTilBeslutter(event).toString()
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "behandlingUuid",
-            verdi = event.eksternId.toString()
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "aktorId",
-            verdi = event.aktørId
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "fagsystem",
-            verdi = event.fagsystem
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "saksnummer",
-            verdi = event.saksnummer
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "resultattype",
-            verdi = event.resultatType ?: BehandlingResultatType.IKKE_FASTSATT.kode
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "ytelsestype",
-            verdi = event.ytelseTypeKode
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "behandlingsstatus",
-            verdi = event.behandlingStatus ?: BehandlingStatus.UTREDES.kode
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "behandlingssteg",
-            verdi = event.behandlingSteg
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "behandlingTypekode",
-            verdi = event.behandlingTypeKode
-        ),
-
-        OppgaveFeltverdiDto(
-            nøkkel = "ansvarligBeslutter",
-            verdi = event.ansvarligBeslutterIdent ?: forrigeOppgave?.hentVerdi("ansvarligBeslutter")
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "ansvarligSaksbehandler",
-            verdi = event.ansvarligSaksbehandlerIdent ?: forrigeOppgave?.hentVerdi("ansvarligSaksbehandler")
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "registrertDato",
-            verdi = forrigeOppgave?.hentVerdi("registrertDato")
-                ?: event.opprettetBehandling.truncatedTo(ChronoUnit.SECONDS).toString()
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "mottattDato",
-            verdi = forrigeOppgave?.hentVerdi("mottattDato")
-                ?: event.opprettetBehandling.truncatedTo(ChronoUnit.SECONDS).toString()
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "feilutbetaltBeløp",
-            verdi = event.feilutbetaltBeløp?.toString() ?: forrigeOppgave?.hentVerdi("feilutbetaltBeløp")
-        ),
-        OppgaveFeltverdiDto(
-            nøkkel = "førsteFeilutbetalingDato",
-            verdi = event.førsteFeilutbetaling ?: forrigeOppgave?.hentVerdi("førsteFeilutbetalingDato")
-        ),
-        utledTidFørsteGangHosBeslutter(forrigeOppgave, event),
-    ).filterNotNull().toMutableList()
+        forrigeOppgave: OppgaveV3?,
+        verdier: Feltverdier
+    ) {
+        verdier[K9Felter.Saksbehandling.liggerHosBeslutter] = erTilBeslutter(event)
+        verdier[K9Felter.Behandling.behandlingUuid] = event.eksternId.toString()
+        verdier[K9Felter.Sak.aktorId] = event.aktørId
+        verdier[K9Felter.Sak.fagsystem] = event.fagsystem
+        verdier[K9Felter.Sak.saksnummer] = event.saksnummer
+        verdier[K9Felter.Behandling.resultattype] = event.resultatType ?: BehandlingResultatType.IKKE_FASTSATT.kode
+        verdier[K9Felter.Sak.ytelsestype] = event.ytelseTypeKode
+        verdier[K9Felter.Behandling.behandlingsstatus] = event.behandlingStatus ?: BehandlingStatus.UTREDES.kode
+        verdier[K9Felter.Behandling.behandlingssteg] = event.behandlingSteg
+        verdier[K9Felter.Behandling.behandlingTypekode] = event.behandlingTypeKode
+        verdier[K9Felter.Saksbehandling.ansvarligBeslutter] =
+            event.ansvarligBeslutterIdent ?: forrigeOppgave?.hent(K9Felter.Saksbehandling.ansvarligBeslutter)
+        verdier[K9Felter.Saksbehandling.ansvarligSaksbehandler] =
+            event.ansvarligSaksbehandlerIdent ?: forrigeOppgave?.hent(K9Felter.Saksbehandling.ansvarligSaksbehandler)
+        verdier[K9Felter.Sak.registrertDato] = forrigeOppgave?.hent(K9Felter.Sak.registrertDato)
+            ?: event.opprettetBehandling.truncatedTo(ChronoUnit.SECONDS)
+        verdier[K9Felter.Sak.mottattDato] = forrigeOppgave?.hent(K9Felter.Sak.mottattDato)
+            ?: event.opprettetBehandling.truncatedTo(ChronoUnit.SECONDS)
+        verdier[K9Felter.Tilbake.feilutbetaltBeløp] =
+            event.feilutbetaltBeløp ?: forrigeOppgave?.hent(K9Felter.Tilbake.feilutbetaltBeløp)
+        // Historical values and incoming events include legacy non-ISO encodings; retain the raw string.
+        verdier[K9Felter.Tilbake.førsteFeilutbetalingDato] =
+            event.førsteFeilutbetaling ?: forrigeOppgave?.hent(K9Felter.Tilbake.førsteFeilutbetalingDato)
+        utledTidFørsteGangHosBeslutter(forrigeOppgave, event)?.let {
+            verdier[K9Felter.Saksbehandling.tidFørsteGangHosBeslutter] = it
+        }
+    }
 
     @VisibleForTesting
     fun utledTidFørsteGangHosBeslutter(
         forrigeOppgave: OppgaveV3?,
         event: K9TilbakeEventDto
-    ) = forrigeOppgave?.hentVerdi("tidFørsteGangHosBeslutter")?.let {
-        OppgaveFeltverdiDto(
-            nøkkel = "tidFørsteGangHosBeslutter",
-            verdi = forrigeOppgave.hentVerdi("tidFørsteGangHosBeslutter")
-        )
-    } ?: if (erTilBeslutter(event)) {
-        OppgaveFeltverdiDto(
-            nøkkel = "tidFørsteGangHosBeslutter",
-            verdi = event.eventTid.toString()
-        )
-    } else {
-        null
-    }
+    ) = forrigeOppgave?.hent(K9Felter.Saksbehandling.tidFørsteGangHosBeslutter)
+        ?: event.eventTid.takeIf { erTilBeslutter(event) }?.toString()
 
     private fun utledAutomatiskBehandletFlagg(
         event: K9TilbakeEventDto,
-        forrigeOppgave: OppgaveV3?,
-        oppgaveFeltverdiDtos: MutableList<OppgaveFeltverdiDto>
+        verdier: Feltverdier
     ) {
         val harUtførtManueltAksjonspunkt = event.aksjonspunktKoderMedStatusListe
             .filter { it.value == AksjonspunktStatus.UTFØRT.kode }
             .map { AksjonspunktDefinisjonK9Tilbake.fraKode(it.key) }.any { !it.erAutopunkt }
 
-        oppgaveFeltverdiDtos.add(
-            OppgaveFeltverdiDto(
-                nøkkel = "helautomatiskBehandlet",
-                verdi = if (harUtførtManueltAksjonspunkt) false.toString() else true.toString()
-            )
-        )
+        verdier[K9Felter.Behandling.helautomatiskBehandlet] = !harUtførtManueltAksjonspunkt
     }
 
     private fun utledAksjonspunkter(
         event: K9TilbakeEventDto,
-        oppgaveFeltverdiDtos: MutableList<OppgaveFeltverdiDto>
+        verdier: Feltverdier
     ) {
         val løsbareAksjonspunkter = event.aksjonspunktKoderMedStatusListe
             .filter { it.value == OPPRETTET.kode }
             .map { AksjonspunktDefinisjonK9Tilbake.fraKode(it.key) }
             .filter { !it.erAutopunkt }
 
-        if (løsbareAksjonspunkter.isNotEmpty()) {
-            oppgaveFeltverdiDtos.addAll(løsbareAksjonspunkter.map {
-                OppgaveFeltverdiDto(
-                    nøkkel = "løsbartAksjonspunkt",
-                    verdi = it.kode
-                )
-            })
-        } else {
-            oppgaveFeltverdiDtos.add(
-                OppgaveFeltverdiDto(
-                    nøkkel = "løsbartAksjonspunkt",
-                    verdi = null
-                )
-            )
-        }
+        verdier.settFlere(K9Felter.Aksjonspunkt.løsbartAksjonspunkt, løsbareAksjonspunkter.map { it.kode })
     }
 
     private fun utledUtførteAksjonspunkter(
         event: K9TilbakeEventDto,
-        oppgaveFeltverdiDtos: MutableList<OppgaveFeltverdiDto>
+        verdier: Feltverdier
     ) {
         val utførte = event.aksjonspunktKoderMedStatusListe
             .filter { it.value == AksjonspunktStatus.UTFØRT.kode }
 
-        if (utførte.isNotEmpty()) {
-            oppgaveFeltverdiDtos.addAll(utførte.map {
-                OppgaveFeltverdiDto(
-                    nøkkel = "utførtAksjonspunkt",
-                    verdi = it.key
-                )
-            })
-        } else {
-            oppgaveFeltverdiDtos.add(
-                OppgaveFeltverdiDto(
-                    nøkkel = "utførtAksjonspunkt",
-                    verdi = null
-                )
-            )
-        }
+        verdier[K9Felter.Aksjonspunkt.utførtAksjonspunkt] = utførte.map { it.key }
     }
 
     private fun utledAvbrutteAksjonspunkter(
         event: K9TilbakeEventDto,
-        oppgaveFeltverdiDtos: MutableList<OppgaveFeltverdiDto>
+        verdier: Feltverdier
     ) {
         val avbrutte = event.aksjonspunktKoderMedStatusListe
             .filter { it.value == AksjonspunktStatus.AVBRUTT.kode }
 
-        if (avbrutte.isNotEmpty()) {
-            oppgaveFeltverdiDtos.addAll(avbrutte.map {
-                OppgaveFeltverdiDto(
-                    nøkkel = "avbruttAksjonspunkt",
-                    verdi = it.key
-                )
-            })
-        } else {
-            oppgaveFeltverdiDtos.add(
-                OppgaveFeltverdiDto(
-                    nøkkel = "avbruttAksjonspunkt",
-                    verdi = null
-                )
-            )
-        }
+        verdier[K9Felter.Aksjonspunkt.avbruttAksjonspunkt] = avbrutte.map { it.key }
     }
 }
