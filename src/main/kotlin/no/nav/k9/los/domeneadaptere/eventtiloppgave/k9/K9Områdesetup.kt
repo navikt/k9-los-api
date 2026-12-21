@@ -610,7 +610,7 @@ class K9Områdesetup(
         return when (behandlingÅrsakType) {
             BehandlingÅrsakType.RE_OPPLYSNINGER_OM_MEDLEMSKAP,
             BehandlingÅrsakType.RE_OPPLYSNINGER_OM_OPPTJENING,
-            BehandlingÅrsakType.RE_OPPLYSNINGER_OM_FORDELING,
+            BehandlingÅrsakType.RE_OPPLYSNINGER_OM_UTTAK,
             BehandlingÅrsakType.RE_OPPLYSNINGER_OM_INNTEKT,
             BehandlingÅrsakType.RE_OPPLYSNINGER_OM_DØD,
             BehandlingÅrsakType.RE_OPPLYSNINGER_OM_SØKERS_REL,
