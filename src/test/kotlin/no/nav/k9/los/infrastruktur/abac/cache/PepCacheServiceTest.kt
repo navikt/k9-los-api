@@ -412,17 +412,45 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     }
 
     @Test
-    fun `lagre overskriver ikke en nyere verdi`() {
+    fun `eventflyten overskriver alltid, også en nyere verdi fra jobbene`() {
         val repository = get<PepCacheRepository>()
         val eksternId = UUID.randomUUID().toString()
         val nå = LocalDateTime.now()
 
         get<TransactionalManager>().transaction { tx ->
-            repository.lagre(PepCache(eksternId, Områder.K9, kode6 = true, kode7 = false, egenAnsatt = false, oppdatert = nå), tx)
-            repository.lagre(PepCache(eksternId, Områder.K9, kode6 = false, kode7 = false, egenAnsatt = false, oppdatert = nå.minusSeconds(1)), tx)
+            repository.lagre(PepCache(eksternId, Områder.K9, kode6 = false, kode7 = false, egenAnsatt = false, oppdatert = nå), tx)
+            repository.lagre(PepCache(eksternId, Områder.K9, kode6 = true, kode7 = false, egenAnsatt = false, oppdatert = nå.minusSeconds(1)), tx)
         }
 
         assertThat(repository.hent(Områder.K9, eksternId)?.kode6).isEqualTo(true)
+    }
+
+    @Test
+    fun `lagring som hoppes over fordi eventflyten skrev først, teller mot maksAntall`() = runTest {
+        val repository = get<PepCacheRepository>()
+        val jobb = PepCacheLukkedeOppgaverJobb(get(), batchstørrelse = 1)
+        val første = lagOppgave("SAMTIDIG-1", BehandlingStatus.AVSLUTTET)
+        val andre = lagOppgave("SAMTIDIG-2", BehandlingStatus.AVSLUTTET)
+        lagOppgave("SAMTIDIG-3", BehandlingStatus.AVSLUTTET)
+        gjørSakKode6("SAMTIDIG-2")
+        coEvery { pepClient.diskresjonskoderForSak("SAMTIDIG-1", Områder.K9) } coAnswers {
+            get<TransactionalManager>().transaction { tx ->
+                repository.lagre(PepCache(første, Områder.K9, false, false, false, LocalDateTime.now()), tx)
+            }
+            setOf(Diskresjonskode.KODE6)
+        }
+        clearMocks(pepClient, answers = false)
+
+        jobb.bestill(bestilling(maksAntall = 2))
+        repeat(3) { jobb.kjør() }
+
+        val status = jobb.status()!!
+        assertThat(status.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(status.antallForsøkt).isEqualTo(2)
+        assertThat(status.antallLagret).isEqualTo(1)
+        assertThat(hentKode6(første)).isEqualTo(false)
+        assertThat(hentKode6(andre)).isEqualTo(true)
+        coVerify(exactly = 0) { pepClient.diskresjonskoderForSak("SAMTIDIG-3", any()) }
     }
 
     @Test

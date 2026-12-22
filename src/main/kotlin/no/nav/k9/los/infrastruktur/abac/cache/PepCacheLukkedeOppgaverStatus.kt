@@ -10,8 +10,8 @@ data class PepCacheLukkedeOppgaverStatus(
     val markør: PepCacheMarkør,
     val antallLagret: Int,
     val antallFeilet: Int,
+    /** Antall oppgaver slått opp mot sif-abac-pdp. Tar også med oppgaver som ikke ble lagret fordi de var endret av eventflyten. */
+    val antallForsøkt: Int,
     val startet: LocalDateTime,
     val avsluttet: LocalDateTime?,
-) {
-    val antallForsøkt: Int get() = antallLagret + antallFeilet
-}
+)

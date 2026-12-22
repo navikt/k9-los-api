@@ -34,6 +34,7 @@ class PepCacheLukkedeOppgaverJobb(
             markør = PepCacheMarkør.START,
             antallLagret = 0,
             antallFeilet = 0,
+            antallForsøkt = 0,
             startet = nå,
             avsluttet = null,
         ).also {
@@ -73,6 +74,7 @@ class PepCacheLukkedeOppgaverJobb(
             markør = oppgaver.getOrNull(resultat.antallBehandlet - 1)?.markør ?: nåværende.markør,
             antallLagret = nåværende.antallLagret + resultat.lagret.size,
             antallFeilet = nåværende.antallFeilet + resultat.feilet.size,
+            antallForsøkt = nåværende.antallForsøkt + resultat.antallBehandlet,
         )
         if (resultat.avbrutt) {
             val varighet = tilbakeholdelse.avbrutt()

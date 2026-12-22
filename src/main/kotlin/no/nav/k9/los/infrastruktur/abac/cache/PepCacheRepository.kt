@@ -145,7 +145,6 @@ class PepCacheRepository(
             put("grense", grense)
         }
 
-    /** Overskriver ikke en nyere verdi, f.eks. skrevet av eventflyten mens jobben ventet på sif-abac-pdp. */
     fun lagre(cache: PepCache, tx: TransactionalSession) {
         tx.run(
             queryOf("""
@@ -160,7 +159,6 @@ class PepCacheRepository(
                     egen_ansatt = :egen_ansatt,
                     kode7_eller_egen_ansatt = :kode7_eller_egen_ansatt,
                     oppdatert = :oppdatert
-                WHERE OPPGAVE_PEP_CACHE.oppdatert <= excluded.oppdatert
             """, mapOf(
                 "omrade" to cache.område.eksternId,
                 "ekstern_id" to cache.eksternId,
