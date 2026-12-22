@@ -26,11 +26,11 @@ class PepCacheRepository(
         val unntak = if (unntattEksternIder.isEmpty()) "" else
             "AND o.oppgave_ekstern_id NOT IN (${InClauseHjelper.tilParameternavn(unntattEksternIder, "unntatt")})"
         val query = """
-                    SELECT o.oppgave_ekstern_id, o.omrade_ekstern_id,
-                    (select ov.verdi from oppgavefelt_verdi_part ov where ov.oppgave_id = o.id AND ov.feltdefinisjon_ekstern_id = 'saksnummer' AND ov.oppgavestatus IN ($statusParametre)) as saksnummer,
-                    (select ov.verdi from oppgavefelt_verdi_part ov where ov.oppgave_id = o.id AND ov.feltdefinisjon_ekstern_id = 'aktorId' AND ov.oppgavestatus IN ($statusParametre)) as aktor_id,
-                    (select ov.verdi from oppgavefelt_verdi_part ov where ov.oppgave_id = o.id AND ov.feltdefinisjon_ekstern_id = 'pleietrengendeAktorId' AND ov.oppgavestatus IN ($statusParametre)) as pleietrengende_aktor_id,
-                    (select ov.verdi from oppgavefelt_verdi_part ov where ov.oppgave_id = o.id AND ov.feltdefinisjon_ekstern_id = 'relatertPartAktorid' AND ov.oppgavestatus IN ($statusParametre)) as relatert_part_aktor_id
+                    SELECT o.oppgave_ekstern_id, o.omrade_ekstern_id, opc.oppdatert as forrige_oppdatert,
+                    ${feltverdi("saksnummer")} as saksnummer,
+                    ${feltverdi("aktorId")} as aktor_id,
+                    ${feltverdi("pleietrengendeAktorId")} as pleietrengende_aktor_id,
+                    ${feltverdi("relatertPartAktorid")} as relatert_part_aktor_id
                     FROM oppgave_v3_part o 
                     LEFT JOIN OPPGAVE_PEP_CACHE opc ON (o.oppgave_ekstern_id = opc.ekstern_id AND opc.omrade = o.omrade_ekstern_id)
                     WHERE o.oppgavestatus IN ($statusParametre)
@@ -50,18 +50,7 @@ class PepCacheRepository(
                         putAll(InClauseHjelper.parameternavnTilVerdierMap(unntattEksternIder, "unntatt"))
                     }
                 }
-            ).map { row ->
-                PepCacheInput(
-                    row.string("oppgave_ekstern_id"),
-                    row.stringOrNull("saksnummer"),
-                    listOfNotNull(
-                        row.stringOrNull("aktor_id"),
-                        row.stringOrNull("pleietrengende_aktor_id"),
-                        row.stringOrNull("relatert_part_aktor_id")
-                    ),
-                    Områder.fraEksternId(row.string("omrade_ekstern_id")),
-                )
-            }.asList
+            ).map { it.tilPepCacheInput() }.asList
         )
     }
 
@@ -77,16 +66,8 @@ class PepCacheRepository(
         antall: Int,
         tx: TransactionalSession
     ): List<PepCacheLukketOppgave> {
-        fun feltverdi(felt: String) = """
-            (select ov.verdi from oppgavefelt_verdi_part ov
-             where ov.oppgave_id = o.id
-               AND ov.oppgavestatus = 'LUKKET'
-               AND ov.ferdigstilt_dato = o.ferdigstilt_dato
-               AND ov.feltdefinisjon_ekstern_id = '$felt')
-        """.trimIndent()
-
         val query = """
-                    SELECT o.id, o.oppgave_ekstern_id, o.omrade_ekstern_id,
+                    SELECT o.id, o.oppgave_ekstern_id, o.omrade_ekstern_id, opc.oppdatert as forrige_oppdatert,
                     COALESCE(opc.oppdatert, :aldri) as sortert_oppdatert,
                     ${feltverdi("saksnummer")} as saksnummer,
                     ${feltverdi("aktorId")} as aktor_id,
@@ -109,20 +90,30 @@ class PepCacheRepository(
             ).map { row ->
                 PepCacheLukketOppgave(
                     markør = PepCacheMarkør(row.localDateTime("sortert_oppdatert"), row.long("id")),
-                    input = PepCacheInput(
-                        row.string("oppgave_ekstern_id"),
-                        row.stringOrNull("saksnummer"),
-                        listOfNotNull(
-                            row.stringOrNull("aktor_id"),
-                            row.stringOrNull("pleietrengende_aktor_id"),
-                            row.stringOrNull("relatert_part_aktor_id")
-                        ),
-                        Områder.fraEksternId(row.string("omrade_ekstern_id")),
-                    ),
+                    input = row.tilPepCacheInput(),
                 )
             }.asList
         )
     }
+
+    /**
+     * Feltverdier slås opp bare på oppgave-id. Status og ferdigstilt dato på feltradene oppdateres ikke
+     * når bare oppgaven endrer status, så de kan ikke brukes i oppslaget.
+     */
+    private fun feltverdi(felt: String) =
+        "(select ov.verdi from oppgavefelt_verdi_part ov where ov.oppgave_id = o.id AND ov.feltdefinisjon_ekstern_id = '$felt')"
+
+    private fun Row.tilPepCacheInput() = PepCacheInput(
+        eksternId = string("oppgave_ekstern_id"),
+        saksnummer = stringOrNull("saksnummer"),
+        aktører = listOfNotNull(
+            stringOrNull("aktor_id"),
+            stringOrNull("pleietrengende_aktor_id"),
+            stringOrNull("relatert_part_aktor_id")
+        ),
+        område = Områder.fraEksternId(string("omrade_ekstern_id")),
+        forrigeOppdatert = localDateTimeOrNull("forrige_oppdatert"),
+    )
 
     fun tellLukkedeOppgaverMedPepCacheEldreEnn(
         grense: LocalDateTime,
@@ -180,6 +171,41 @@ class PepCacheRepository(
                 "oppdatert" to cache.oppdatert
             )).asUpdate
         )
+    }
+
+    /**
+     * Lagrer bare hvis raden ikke er endret siden [forrigeOppdatert] ble lest, ellers kan et eldre pdp-svar
+     * overskrive det eventflyten har lagret i mellomtiden. Uten [forrigeOppdatert] lagres bare hvis raden fortsatt mangler.
+     * Returnerer false hvis ingenting ble lagret.
+     */
+    fun lagreHvisUendret(cache: PepCache, forrigeOppdatert: LocalDateTime?, tx: TransactionalSession): Boolean {
+        val sql = if (forrigeOppdatert == null) """
+                INSERT INTO OPPGAVE_PEP_CACHE (omrade, ekstern_id, kode6, kode7, egen_ansatt, kode7_eller_egen_ansatt, oppdatert)
+                VALUES(:omrade, :ekstern_id, :kode6, :kode7, :egen_ansatt, :kode7_eller_egen_ansatt, :oppdatert)
+                ON CONFLICT ON CONSTRAINT pep_omrade_eksternid DO NOTHING
+            """ else """
+                UPDATE OPPGAVE_PEP_CACHE SET
+                    kode6 = :kode6,
+                    kode7 = :kode7,
+                    egen_ansatt = :egen_ansatt,
+                    kode7_eller_egen_ansatt = :kode7_eller_egen_ansatt,
+                    oppdatert = :oppdatert
+                WHERE omrade = :omrade AND ekstern_id = :ekstern_id AND oppdatert = :forrige_oppdatert
+            """
+        return tx.run(
+            queryOf(
+                sql, mapOf(
+                    "omrade" to cache.område.eksternId,
+                    "ekstern_id" to cache.eksternId,
+                    "kode6" to cache.kode6,
+                    "kode7" to cache.kode7,
+                    "egen_ansatt" to cache.egenAnsatt,
+                    "kode7_eller_egen_ansatt" to (cache.kode7 || cache.egenAnsatt),
+                    "oppdatert" to cache.oppdatert,
+                    "forrige_oppdatert" to forrigeOppdatert,
+                )
+            ).asUpdate
+        ) > 0
     }
 
     fun slett(område: Områder, eksternId: String, tx: TransactionalSession) {

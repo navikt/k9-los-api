@@ -66,48 +66,48 @@ class PepCacheService(
     /**
      * Slår opp oppgavene mot sif-abac-pdp én om gangen, utenfor transaksjon, og lagrer resultatet samlet.
      * En oppgave som feiler hoppes over, og gammel verdi i cachen blir stående.
-     * Feiler [MAKS_FEIL_PÅ_RAD] oppgaver på rad, avbrytes batchen. Da regnes feilrekken som ikke forsøkt.
+     * Feiler [MAKS_FEIL_PÅ_RAD] oppgaver på rad, avbrytes batchen. Feilrekken regnes som feilet, slik at
+     * oppgaver med varige feil ikke blokkerer køen.
+     * Oppgaver som er endret i cachen etter at batchen leste dem, lagres ikke.
      */
     @WithSpan
     suspend fun oppdater(oppgaver: List<PepCacheInput>): PepCacheBatchresultat {
         if (oppgaver.isEmpty()) return PepCacheBatchresultat.TOM
 
-        val nyeCacher = mutableListOf<PepCache>()
+        val nyeCacher = mutableListOf<Pair<PepCache, LocalDateTime?>>()
         val feilet = mutableListOf<String>()
-        val feilrekke = mutableListOf<String>()
+        var feilPåRad = 0
         var avbrutt = false
 
         for (oppgave in oppgaver) {
             try {
-                nyeCacher += lagPepCacheFra(oppgave)
-                feilet += feilrekke
-                feilrekke.clear()
+                nyeCacher += lagPepCacheFra(oppgave) to oppgave.forrigeOppdatert
+                feilPåRad = 0
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val årsak = if (e is SifAbacPdpHttpException) "HTTP ${e.status}" else e.javaClass.simpleName
                 log.warn("Oppdatering av PEP-cache feilet for oppgave ${oppgave.eksternId} i ${oppgave.område} ($årsak)")
-                feilrekke += oppgave.eksternId
-                if (feilrekke.size >= MAKS_FEIL_PÅ_RAD) {
+                feilet += oppgave.eksternId
+                if (++feilPåRad >= MAKS_FEIL_PÅ_RAD) {
                     avbrutt = true
                     break
                 }
             }
         }
-        if (!avbrutt) feilet += feilrekke
 
-        val appversjonAktiv = nyeCacher.isEmpty() || transactionalManager.transactionSuspend { tx ->
-            if (!appversjonsvakt.erAktiv(tx)) return@transactionSuspend false
-            nyeCacher.forEach { pepCacheRepository.lagre(it, tx) }
-            true
+        val lagret = if (nyeCacher.isEmpty()) emptyList() else transactionalManager.transactionSuspend { tx ->
+            if (!appversjonsvakt.erAktiv(tx)) return@transactionSuspend null
+            nyeCacher.filter { (cache, forrige) -> pepCacheRepository.lagreHvisUendret(cache, forrige, tx) }
+                .map { (cache, _) -> cache.eksternId }
         }
 
         return PepCacheBatchresultat(
             antallBehandlet = nyeCacher.size + feilet.size,
-            lagret = if (appversjonAktiv) nyeCacher.map { it.eksternId } else emptyList(),
+            lagret = lagret.orEmpty(),
             feilet = feilet,
             avbrutt = avbrutt,
-            appversjonAktiv = appversjonAktiv,
+            appversjonAktiv = lagret != null,
         )
     }
 
@@ -164,4 +164,6 @@ data class PepCacheInput(
     val saksnummer: String?,
     val aktører: List<String>,
     val område: Områder,
+    /** Når raden i PEP-cachen sist ble oppdatert da oppgaven ble lest, eller null hvis raden manglet. Brukes av jobbene. */
+    val forrigeOppdatert: LocalDateTime? = null,
 )

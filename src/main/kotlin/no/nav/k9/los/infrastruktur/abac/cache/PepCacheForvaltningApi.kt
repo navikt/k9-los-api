@@ -72,9 +72,10 @@ internal fun Route.PepCacheForvaltningApi() {
 
     get("/lukkede-oppgaver/status", {
         tags("Forvaltning / Pep-cache")
-        description = "Status for jobben som oppdaterer PEP-cachen for lukkede oppgaver. "
+        description = "Status for jobben som oppdaterer PEP-cachen for lukkede oppgaver."
         response {
             HttpStatusCode.OK to { body<PepCacheLukkedeOppgaverStatus>() }
+            HttpStatusCode.NotFound to { description = "Ingen bestilling siden siste omstart" }
             HttpStatusCode.Forbidden to { description = "Mangler tilgang til forvaltning" }
         }
     }) {
@@ -84,7 +85,7 @@ internal fun Route.PepCacheForvaltningApi() {
                 return@withRequestContext
             }
             val status = jobb.status()
-            if (status == null) call.respond("Ingen kjøring er bestilt siden siste omstart") else call.respond(status)
+            if (status == null) call.respond(HttpStatusCode.NotFound, "Ingen bestilling siden siste omstart") else call.respond(status)
         }
     }
 

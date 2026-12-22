@@ -8,6 +8,7 @@ import io.mockk.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotliquery.queryOf
 import no.nav.helse.dusseldorf.ktor.jackson.dusseldorfConfigured
 import no.nav.k9.los.AbstractPostgresTest
 import no.nav.k9.los.FeltType
@@ -233,7 +234,7 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         k9sakEventHandler.prosesser(lagBehandlingprosessEventMedStatus(eksternId, saksnummer))
 
         pepCacheService.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet = Duration.ofHours(2))
-        verify(exactly = 0) { pepRepository.lagre(any(), any()) }
+        verify(exactly = 0) { pepRepository.lagreHvisUendret(any(), any(), any()) }
 
         loggAlleOppgaverMedFelterOgCache()
 
@@ -242,7 +243,7 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         pepCacheService.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet = Duration.ofNanos(1))
 
         val slot = slot<PepCache>()
-        verify(exactly = 1) { pepRepository.lagre(capture(slot), any()) }
+        verify(exactly = 1) { pepRepository.lagreHvisUendret(capture(slot), any(), any()) }
         assertThat(slot.captured.oppdatert).isGreaterThanOrEqualTo(tidspunktForsøktOppdatert)
         val oppdatert = pepRepository.hent(Områder.K9, eksternId)!!
         assertThat(oppdatert.kode7).isFalse()
@@ -333,19 +334,81 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     }
 
     @Test
-    fun `feil på rad avbryter batchen og regnes ikke som forsøkt`() = runTest {
+    fun `feil på rad avbryter batchen og regnes som feilet`() = runTest {
         val ok = lagOppgave("RAD-OK")
-        listOf("RAD-1", "RAD-2", "RAD-3", "RAD-4").forEach { lagOppgave(it); gjørSakFeilende(it) }
+        val feilende = listOf("RAD-1", "RAD-2", "RAD-3", "RAD-4").map { lagOppgave(it).also { _ -> gjørSakFeilende(it) } }
         gjørSakKode6("RAD-OK")
         clearMocks(pepClient, answers = false)
 
         val resultat = get<PepCacheService>().oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(Duration.ZERO, antall = 10)
 
         assertThat(resultat.avbrutt).isTrue()
-        assertThat(resultat.antallBehandlet).isEqualTo(1)
+        assertThat(resultat.antallBehandlet).isEqualTo(1 + PepCacheService.MAKS_FEIL_PÅ_RAD)
         assertThat(resultat.lagret).containsExactly(ok)
-        assertThat(resultat.feilet).isEmpty()
+        assertThat(resultat.feilet).containsExactly(*feilende.take(PepCacheService.MAKS_FEIL_PÅ_RAD).toTypedArray())
         coVerify(exactly = PepCacheService.MAKS_FEIL_PÅ_RAD + 1) { pepClient.diskresjonskoderForSak(any(), any()) }
+    }
+
+    @Test
+    fun `åpne-jobben kommer forbi oppgaver med varige feil`() = runTest {
+        var nå = LocalDateTime.now()
+        val jobb = PepCacheÅpneOppgaverJobb(get(), gyldighet = Duration.ZERO, klokke = { nå })
+        listOf("VARIG-1", "VARIG-2", "VARIG-3").forEach { lagOppgave(it); gjørSakFeilende(it) }
+        val frisk = lagOppgave("VARIG-OK")
+        gjørSakKode6("VARIG-OK")
+
+        jobb.kjør()
+        assertThat(hentKode6(frisk)).isEqualTo(false)
+
+        nå = nå.plusMinutes(2)
+        jobb.kjør()
+        assertThat(hentKode6(frisk)).isEqualTo(true)
+    }
+
+    @Test
+    fun `feltverdier hentes selv om status og dato på feltradene er utdatert`() = runTest {
+        val eksternId = lagOppgave("UTDATERT", BehandlingStatus.AVSLUTTET)
+        get<TransactionalManager>().transaction { tx ->
+            tx.run(
+                queryOf(
+                    """
+                    update oppgavefelt_verdi_part set ferdigstilt_dato = DATE '2025-06-01'
+                    where oppgave_id = (select id from oppgave_v3_part where oppgave_ekstern_id = :eksternId)
+                    """.trimIndent(),
+                    mapOf("eksternId" to eksternId)
+                ).asUpdate
+            )
+        }
+
+        val oppgaver = get<PepCacheService>().hentLukkedeOppgaver(LocalDateTime.now(), null, null, PepCacheMarkør.START, 10)
+
+        assertThat(oppgaver.single().input.saksnummer).isEqualTo("UTDATERT")
+    }
+
+    @Test
+    fun `batchen overskriver ikke en rad som er endret etter at den ble lest`() = runTest {
+        val service = get<PepCacheService>()
+        val repository = get<PepCacheRepository>()
+        val endret = lagOppgave("ENDRET")
+        val ny = UUID.randomUUID().toString()
+        val lest = repository.hent(Områder.K9, endret)!!.oppdatert
+        gjørSakKode6("ENDRET")
+        gjørSakKode6("NY")
+        get<TransactionalManager>().transaction { tx ->
+            repository.lagre(PepCache(endret, Områder.K9, false, false, false, LocalDateTime.now()), tx)
+            repository.lagre(PepCache(ny, Områder.K9, false, false, false, LocalDateTime.now()), tx)
+        }
+
+        val resultat = service.oppdater(
+            listOf(
+                PepCacheInput(endret, "ENDRET", emptyList(), Områder.K9, forrigeOppdatert = lest),
+                PepCacheInput(ny, "NY", emptyList(), Områder.K9, forrigeOppdatert = null),
+            )
+        )
+
+        assertThat(resultat.lagret).isEmpty()
+        assertThat(hentKode6(endret)).isEqualTo(false)
+        assertThat(hentKode6(ny)).isEqualTo(false)
     }
 
     @Test
@@ -418,19 +481,17 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     fun `lukkede-jobben stopper når sif-abac-pdp har feilet for lenge`() = runTest {
         var nå = LocalDateTime.now()
         val jobb = PepCacheLukkedeOppgaverJobb(get(), klokke = { nå })
-        val saker = listOf("NEDE-1", "NEDE-2", "NEDE-3")
+        val saker = listOf("NEDE-1", "NEDE-2", "NEDE-3", "NEDE-4", "NEDE-5", "NEDE-6")
         saker.forEach { lagOppgave(it, BehandlingStatus.AVSLUTTET); gjørSakFeilende(it) }
         nå = LocalDateTime.now()
         jobb.bestill(bestilling())
 
         jobb.kjør()
         assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.PÅGÅR)
-        assertThat(jobb.status()?.antallFeilet).isEqualTo(0)
+        assertThat(jobb.status()?.antallFeilet).isEqualTo(PepCacheService.MAKS_FEIL_PÅ_RAD)
 
-        repeat(10) {
-            nå = nå.plusMinutes(31)
-            jobb.kjør()
-        }
+        nå = nå.plusMinutes(31)
+        jobb.kjør()
         assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.AVBRUTT)
     }
 
