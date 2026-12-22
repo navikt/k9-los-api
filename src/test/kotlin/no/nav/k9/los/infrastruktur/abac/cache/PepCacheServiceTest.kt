@@ -297,9 +297,9 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         val grense = LocalDateTime.now()
         val tredje = lagOppgave("SORT-3", BehandlingStatus.AVSLUTTET)
 
-        val side1 = service.hentLukkedeOppgaver(grense, null, null, PepCacheMarkør.START, antall = 1)
+        val side1 = service.hentLukkedeOppgaver(Områder.K9, grense, null, null, PepCacheMarkør.START, antall = 1)
         assertThat(side1.map { it.input.eksternId }).containsExactly(første)
-        val side2 = service.hentLukkedeOppgaver(grense, null, null, side1.last().markør, antall = 10)
+        val side2 = service.hentLukkedeOppgaver(Områder.K9, grense, null, null, side1.last().markør, antall = 10)
         assertThat(side2.map { it.input.eksternId }).containsExactly(andre)
         assertThat(side2.map { it.input.eksternId }).doesNotContain(tredje)
     }
@@ -311,8 +311,8 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         val grense = LocalDateTime.now()
         val iMorgen = LocalDate.now().plusDays(1)
 
-        assertThat(service.hentLukkedeOppgaver(grense, null, iMorgen, PepCacheMarkør.START, 10)).hasSize(1)
-        assertThat(service.hentLukkedeOppgaver(grense, iMorgen, null, PepCacheMarkør.START, 10)).isEmpty()
+        assertThat(service.hentLukkedeOppgaver(Områder.K9, grense, null, iMorgen, PepCacheMarkør.START, 10)).hasSize(1)
+        assertThat(service.hentLukkedeOppgaver(Områder.K9, grense, iMorgen, null, PepCacheMarkør.START, 10)).isEmpty()
     }
 
     @Test
@@ -380,7 +380,7 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
             )
         }
 
-        val oppgaver = get<PepCacheService>().hentLukkedeOppgaver(LocalDateTime.now(), null, null, PepCacheMarkør.START, 10)
+        val oppgaver = get<PepCacheService>().hentLukkedeOppgaver(Områder.K9, LocalDateTime.now(), null, null, PepCacheMarkør.START, 10)
 
         assertThat(oppgaver.single().input.saksnummer).isEqualTo("UTDATERT")
     }
@@ -441,10 +441,10 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         }
         clearMocks(pepClient, answers = false)
 
-        jobb.bestill(bestilling(maksAntall = 2))
+        jobb.bestill(Områder.K9, bestilling(maksAntall = 2))
         repeat(3) { jobb.kjør() }
 
-        val status = jobb.status()!!
+        val status = jobb.status(Områder.K9)!!
         assertThat(status.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
         assertThat(status.antallForsøkt).isEqualTo(2)
         assertThat(status.antallLagret).isEqualTo(1)
@@ -459,10 +459,10 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         repeat(3) { lagOppgave("TELL-$it", BehandlingStatus.AVSLUTTET) }
         lagOppgave("TELL-ÅPEN")
 
-        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling())).isEqualTo(3)
-        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling(maksAntall = 2))).isEqualTo(2)
-        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling(minAlderSidenOppfrisking = Period.ofDays(1)))).isEqualTo(0)
-        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling(ferdigstiltFom = LocalDate.now().plusDays(1)))).isEqualTo(0)
+        assertThat(service.tellLukkedeOppgaver(Områder.K9, PepCacheLukkedeOppgaverBestilling())).isEqualTo(3)
+        assertThat(service.tellLukkedeOppgaver(Områder.K9, PepCacheLukkedeOppgaverBestilling(maksAntall = 2))).isEqualTo(2)
+        assertThat(service.tellLukkedeOppgaver(Områder.K9, PepCacheLukkedeOppgaverBestilling(minAlderSidenOppfrisking = Period.ofDays(1)))).isEqualTo(0)
+        assertThat(service.tellLukkedeOppgaver(Områder.K9, PepCacheLukkedeOppgaverBestilling(ferdigstiltFom = LocalDate.now().plusDays(1)))).isEqualTo(0)
     }
 
     @Test
@@ -472,11 +472,11 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         val lukkede = saker.map { lagOppgave(it, BehandlingStatus.AVSLUTTET) }
         saker.forEach { gjørSakKode6(it) }
 
-        jobb.bestill(PepCacheLukkedeOppgaverBestilling())
+        jobb.bestill(Områder.K9, PepCacheLukkedeOppgaverBestilling())
         repeat(3) { jobb.kjør() }
 
-        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
-        assertThat(jobb.status()?.antallLagret).isEqualTo(3)
+        assertThat(jobb.status(Områder.K9)?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(jobb.status(Områder.K9)?.antallLagret).isEqualTo(3)
         assertThat(lukkede.map { hentKode6(it) }).containsExactly(true, true, true)
     }
 
@@ -488,20 +488,20 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         saker.forEach { gjørSakKode6(it) }
 
         jobb.kjør()
-        assertThat(jobb.status()).isNull()
+        assertThat(jobb.status(Områder.K9)).isNull()
 
-        assertThat(jobb.bestill(bestilling(maksAntall = 2))).isNotNull()
-        assertThat(jobb.bestill(bestilling())).isNull()
+        assertThat(jobb.bestill(Områder.K9, bestilling(maksAntall = 2))).isNotNull()
+        assertThat(jobb.bestill(Områder.K9, bestilling())).isNull()
         repeat(3) { jobb.kjør() }
-        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
-        assertThat(jobb.status()?.antallLagret).isEqualTo(2)
+        assertThat(jobb.status(Områder.K9)?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(jobb.status(Områder.K9)?.antallLagret).isEqualTo(2)
         assertThat(lukkede.map { hentKode6(it) }).containsExactly(true, true, false)
 
         clearMocks(pepClient, answers = false)
-        jobb.bestill(bestilling(minAlder = Period.ofDays(1)))
+        jobb.bestill(Områder.K9, bestilling(minAlder = Period.ofDays(1)))
         repeat(2) { jobb.kjør() }
-        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
-        assertThat(jobb.status()?.antallLagret).isEqualTo(0)
+        assertThat(jobb.status(Områder.K9)?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(jobb.status(Områder.K9)?.antallLagret).isEqualTo(0)
         coVerify(exactly = 0) { pepClient.diskresjonskoderForSak(any(), any()) }
     }
 
@@ -512,15 +512,53 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         val saker = listOf("NEDE-1", "NEDE-2", "NEDE-3", "NEDE-4", "NEDE-5", "NEDE-6")
         saker.forEach { lagOppgave(it, BehandlingStatus.AVSLUTTET); gjørSakFeilende(it) }
         nå = LocalDateTime.now()
-        jobb.bestill(bestilling())
+        jobb.bestill(Områder.K9, bestilling())
 
         jobb.kjør()
-        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.PÅGÅR)
-        assertThat(jobb.status()?.antallFeilet).isEqualTo(PepCacheService.MAKS_FEIL_PÅ_RAD)
+        assertThat(jobb.status(Områder.K9)?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.PÅGÅR)
+        assertThat(jobb.status(Områder.K9)?.antallFeilet).isEqualTo(PepCacheService.MAKS_FEIL_PÅ_RAD)
 
         nå = nå.plusMinutes(31)
         jobb.kjør()
-        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.AVBRUTT)
+        assertThat(jobb.status(Områder.K9)?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.AVBRUTT)
+    }
+
+    private fun flyttTilOmråde(eksternId: String, område: Områder) {
+        get<TransactionalManager>().transaction { tx ->
+            tx.run(
+                queryOf(
+                    "update oppgave_v3_part set omrade_ekstern_id = :omrade where oppgave_ekstern_id = :eksternId",
+                    mapOf("omrade" to område.eksternId, "eksternId" to eksternId)
+                ).asUpdate
+            )
+        }
+    }
+
+    @Test
+    fun `lukkede-jobben og dry-run tar bare med oppgaver i valgt område`() = runTest {
+        val repository = get<PepCacheRepository>()
+        val service = get<PepCacheService>()
+        val jobb = PepCacheLukkedeOppgaverJobb(service)
+        val k9Oppgave = lagOppgave("OMRÅDE-K9", BehandlingStatus.AVSLUTTET)
+        val ungOppgave = lagOppgave("OMRÅDE-UNG", BehandlingStatus.AVSLUTTET)
+        flyttTilOmråde(ungOppgave, Områder.UNGDOMSPROGRAMYTELSEN)
+        gjørSakKode6("OMRÅDE-K9")
+        coEvery {
+            pepClient.diskresjonskoderForSak("OMRÅDE-UNG", Områder.UNGDOMSPROGRAMYTELSEN)
+        } returns setOf(Diskresjonskode.KODE6)
+
+        val bestilling = PepCacheLukkedeOppgaverBestilling()
+        assertThat(service.tellLukkedeOppgaver(Områder.K9, bestilling)).isEqualTo(1)
+        assertThat(service.tellLukkedeOppgaver(Områder.UNGDOMSPROGRAMYTELSEN, bestilling)).isEqualTo(1)
+        assertThat(service.tellLukkedeOppgaver(Områder.AKTIVITETSPENGER, bestilling)).isEqualTo(0)
+
+        jobb.bestill(Områder.UNGDOMSPROGRAMYTELSEN, bestilling)
+        jobb.kjør()
+
+        assertThat(jobb.status(Områder.UNGDOMSPROGRAMYTELSEN)?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(jobb.status(Områder.UNGDOMSPROGRAMYTELSEN)?.antallLagret).isEqualTo(1)
+        assertThat(repository.hent(Områder.UNGDOMSPROGRAMYTELSEN, ungOppgave)?.kode6).isEqualTo(true)
+        assertThat(hentKode6(k9Oppgave)).isEqualTo(false)
     }
 
     @Test

@@ -3,7 +3,10 @@ package no.nav.k9.los.infrastruktur.abac.cache
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.extension.kotlin.asContextElement
 import io.opentelemetry.instrumentation.annotations.WithSpan
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotliquery.TransactionalSession
 import no.nav.k9.los.infrastruktur.abac.IPepClient
 import no.nav.k9.los.infrastruktur.abac.SifAbacPdpHttpException
@@ -44,20 +47,21 @@ class PepCacheService(
     }
 
     suspend fun hentLukkedeOppgaver(
+        område: Områder,
         grense: LocalDateTime,
         ferdigstiltFom: LocalDate?,
         ferdigstiltTom: LocalDate?,
         etter: PepCacheMarkør,
         antall: Int,
     ): List<PepCacheLukketOppgave> = transactionalManager.transactionSuspend { tx ->
-        pepCacheRepository.hentLukkedeOppgaverMedPepCacheEldreEnn(grense, ferdigstiltFom, ferdigstiltTom, etter, antall, tx)
+        pepCacheRepository.hentLukkedeOppgaverMedPepCacheEldreEnn(område, grense, ferdigstiltFom, ferdigstiltTom, etter, antall, tx)
     }
 
-    /** Antall lukkede oppgaver en bestilling vil forsøke å oppdatere hvis den startes nå. */
-    suspend fun tellLukkedeOppgaver(bestilling: PepCacheLukkedeOppgaverBestilling): Long {
+    /** Antall lukkede oppgaver i [område] en bestilling vil forsøke å oppdatere hvis den startes nå. */
+    suspend fun tellLukkedeOppgaver(område: Områder, bestilling: PepCacheLukkedeOppgaverBestilling): Long {
         val antall = transactionalManager.transactionSuspend { tx ->
             pepCacheRepository.tellLukkedeOppgaverMedPepCacheEldreEnn(
-                bestilling.grense(LocalDateTime.now()), bestilling.ferdigstiltFom, bestilling.ferdigstiltTom, tx
+                område, bestilling.grense(LocalDateTime.now()), bestilling.ferdigstiltFom, bestilling.ferdigstiltTom, tx
             )
         }
         return bestilling.maksAntall?.let { minOf(antall, it.toLong()) } ?: antall

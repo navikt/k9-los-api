@@ -290,7 +290,7 @@ private fun Route.api(eksponerSwagger: Boolean, eksponerTestdata: Boolean = fals
     flerområdeApi()
 }
 
-private fun Route.forvaltningApi() {
+internal fun Route.forvaltningApi() {
     route("k9/los/api", {
         specName = "forvaltning"
     }) {
@@ -300,6 +300,17 @@ private fun Route.forvaltningApi() {
                 K9ForvaltningApis()
                 route("eventlager") { EventlagerApi() }
                 route("statistikk") { StatistikkApi() }
+            }
+        }
+        route("forvaltning", {
+            request {
+                pathParameter<OmrådeUrlSegment>("omrade") {
+                    description = "Området operasjonen gjelder"
+                    required = true
+                }
+            }
+        }) {
+            områdeApi {
                 route("pep-cache") { PepCacheForvaltningApi() }
             }
         }

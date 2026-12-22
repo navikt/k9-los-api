@@ -1,16 +1,19 @@
 package no.nav.k9.los.infrastruktur.abac.cache
 
+import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.LocalDateTime
 
 /**
- * Oppdaterer PEP-cachen for lukkede oppgaver, eldste oppdatering først. Gjør ingenting før noen bestiller via
+ * Oppdaterer PEP-cachen for lukkede oppgaver i ett område, eldste oppdatering først. Gjør ingenting før noen bestiller via
  * forvaltningsendepunktet `pep-cache/lukkede-oppgaver`.
  *
  * Bestillingen ligger i minnet og forsvinner ved omstart. En ny bestilling med samme parametre fortsetter i praksis
  * der forrige slapp, fordi oppgaver som er oppdatert innenfor [PepCacheLukkedeOppgaverBestilling.minAlderSidenOppfrisking]
  * hoppes over.
+ *
+ * Bare én kjøring om gangen på tvers av områdene, og bare siste bestilling huskes.
  */
 class PepCacheLukkedeOppgaverJobb(
     private val pepCacheService: PepCacheService,
@@ -22,12 +25,16 @@ class PepCacheLukkedeOppgaverJobb(
     private val lås = Any()
     private var status: PepCacheLukkedeOppgaverStatus? = null
 
-    /** Returnerer null hvis en kjøring allerede pågår. */
-    fun bestill(bestilling: PepCacheLukkedeOppgaverBestilling): PepCacheLukkedeOppgaverStatus? = synchronized(lås) {
+    /** Returnerer null hvis en kjøring allerede pågår, uansett område. */
+    fun bestill(
+        område: Områder,
+        bestilling: PepCacheLukkedeOppgaverBestilling,
+    ): PepCacheLukkedeOppgaverStatus? = synchronized(lås) {
         if (status?.tilstand == PepCacheLukkedeOppgaverTilstand.PÅGÅR) return null
         val nå = klokke()
         tilbakeholdelse.nullstill()
         PepCacheLukkedeOppgaverStatus(
+            område = område,
             bestilling = bestilling,
             grense = bestilling.grense(nå),
             tilstand = PepCacheLukkedeOppgaverTilstand.PÅGÅR,
@@ -39,18 +46,24 @@ class PepCacheLukkedeOppgaverJobb(
             avsluttet = null,
         ).also {
             status = it
-            log.info("$JOBBNAVN: startet med $bestilling")
+            log.info("$JOBBNAVN: startet i $område med $bestilling")
         }
     }
 
-    fun stopp(): PepCacheLukkedeOppgaverStatus? = synchronized(lås) {
-        status?.takeIf { it.tilstand == PepCacheLukkedeOppgaverTilstand.PÅGÅR }?.let {
+    /** Returnerer null, og stopper ingenting, hvis siste bestilling ikke gjelder [område]. */
+    fun stopp(område: Områder): PepCacheLukkedeOppgaverStatus? = synchronized(lås) {
+        status(område)?.takeIf { it.tilstand == PepCacheLukkedeOppgaverTilstand.PÅGÅR }?.let {
             status = it.avslutt(PepCacheLukkedeOppgaverTilstand.STOPPET)
         }
-        status
+        status(område)
     }
 
-    fun status(): PepCacheLukkedeOppgaverStatus? = synchronized(lås) { status }
+    /** Returnerer null hvis siste bestilling ikke gjelder [område]. */
+    fun status(område: Områder): PepCacheLukkedeOppgaverStatus? = synchronized(lås) { status?.takeIf { it.område == område } }
+
+    fun pågåendeOmråde(): Områder? = synchronized(lås) {
+        status?.takeIf { it.tilstand == PepCacheLukkedeOppgaverTilstand.PÅGÅR }?.område
+    }
 
     suspend fun kjør() {
         val nåværende = synchronized(lås) { status }
@@ -61,6 +74,7 @@ class PepCacheLukkedeOppgaverJobb(
         val gjenstår = bestilling.maksAntall?.let { it - nåværende.antallForsøkt } ?: Int.MAX_VALUE
         val antall = minOf(batchstørrelse, gjenstår)
         val oppgaver = pepCacheService.hentLukkedeOppgaver(
+            område = nåværende.område,
             grense = nåværende.grense,
             ferdigstiltFom = bestilling.ferdigstiltFom,
             ferdigstiltTom = bestilling.ferdigstiltTom,

@@ -1,8 +1,10 @@
 package no.nav.k9.los.infrastruktur.abac.cache
 
+import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import java.time.LocalDateTime
 
 data class PepCacheLukkedeOppgaverStatus(
+    val område: Områder,
     val bestilling: PepCacheLukkedeOppgaverBestilling,
     /** Oppgaver med PEP-cache oppdatert før dette tidspunktet oppdateres. */
     val grense: LocalDateTime,

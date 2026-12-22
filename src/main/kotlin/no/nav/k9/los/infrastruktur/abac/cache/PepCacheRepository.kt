@@ -55,10 +55,11 @@ class PepCacheRepository(
     }
 
     /**
-     * Lukkede oppgaver med PEP-cache eldre enn [grense], eldste oppdatering først. Oppgaver uten cache kommer aller først.
+     * Lukkede oppgaver i [område] med PEP-cache eldre enn [grense], eldste oppdatering først. Oppgaver uten cache kommer aller først.
      * Blar med [etter] som nøkkel, slik at oppgaver som feilet ikke hentes på nytt i neste batch.
      */
     fun hentLukkedeOppgaverMedPepCacheEldreEnn(
+        område: Områder,
         grense: LocalDateTime,
         ferdigstiltFom: LocalDate?,
         ferdigstiltTom: LocalDate?,
@@ -81,7 +82,7 @@ class PepCacheRepository(
         return tx.run(
             queryOf(
                 query,
-                lukkedeOppgaverParametre(grense, ferdigstiltFom, ferdigstiltTom) + mapOf(
+                lukkedeOppgaverParametre(område, grense, ferdigstiltFom, ferdigstiltTom) + mapOf(
                     "aldri" to PepCacheMarkør.ALDRI_OPPDATERT,
                     "markorOppdatert" to etter.oppdatert,
                     "markorId" to etter.id,
@@ -116,6 +117,7 @@ class PepCacheRepository(
     )
 
     fun tellLukkedeOppgaverMedPepCacheEldreEnn(
+        område: Områder,
         grense: LocalDateTime,
         ferdigstiltFom: LocalDate?,
         ferdigstiltTom: LocalDate?,
@@ -124,7 +126,7 @@ class PepCacheRepository(
         return tx.run(
             queryOf(
                 "SELECT count(*) as antall ${lukkedeOppgaverFraOgFilter(ferdigstiltFom, ferdigstiltTom)}",
-                lukkedeOppgaverParametre(grense, ferdigstiltFom, ferdigstiltTom)
+                lukkedeOppgaverParametre(område, grense, ferdigstiltFom, ferdigstiltTom)
             ).map { it.long("antall") }.asSingle
         ) ?: 0
     }
@@ -133,13 +135,20 @@ class PepCacheRepository(
         FROM oppgave_v3_part o
         LEFT JOIN OPPGAVE_PEP_CACHE opc ON (o.oppgave_ekstern_id = opc.ekstern_id AND opc.omrade = o.omrade_ekstern_id)
         WHERE o.oppgavestatus = 'LUKKET'
+        AND o.omrade_ekstern_id = :omrade
         ${if (ferdigstiltFom != null) "AND o.ferdigstilt_dato >= :fom" else ""}
         ${if (ferdigstiltTom != null) "AND o.ferdigstilt_dato <= :tom" else ""}
         AND (opc.oppdatert is null OR opc.oppdatert < :grense)
     """.trimIndent()
 
-    private fun lukkedeOppgaverParametre(grense: LocalDateTime, ferdigstiltFom: LocalDate?, ferdigstiltTom: LocalDate?) =
+    private fun lukkedeOppgaverParametre(
+        område: Områder,
+        grense: LocalDateTime,
+        ferdigstiltFom: LocalDate?,
+        ferdigstiltTom: LocalDate?,
+    ) =
         buildMap<String, Any> {
+            put("omrade", område.eksternId)
             ferdigstiltFom?.let { put("fom", it) }
             ferdigstiltTom?.let { put("tom", it) }
             put("grense", grense)
