@@ -29,7 +29,7 @@ class PepCacheLukkedeOppgaverJobb(
         tilbakeholdelse.nullstill()
         PepCacheLukkedeOppgaverStatus(
             bestilling = bestilling,
-            grense = nå - bestilling.minAlderSidenOppfrisking,
+            grense = bestilling.grense(nå),
             tilstand = PepCacheLukkedeOppgaverTilstand.PÅGÅR,
             markør = PepCacheMarkør.START,
             antallLagret = 0,
@@ -57,7 +57,8 @@ class PepCacheLukkedeOppgaverJobb(
         if (tilbakeholdelse.erPause()) return
 
         val bestilling = nåværende.bestilling
-        val antall = minOf(batchstørrelse, bestilling.maksAntall - nåværende.antallForsøkt)
+        val gjenstår = bestilling.maksAntall?.let { it - nåværende.antallForsøkt } ?: Int.MAX_VALUE
+        val antall = minOf(batchstørrelse, gjenstår)
         val oppgaver = pepCacheService.hentLukkedeOppgaver(
             grense = nåværende.grense,
             ferdigstiltFom = bestilling.ferdigstiltFom,
@@ -83,7 +84,7 @@ class PepCacheLukkedeOppgaverJobb(
             }
         } else {
             tilbakeholdelse.nullstill()
-            if (oppgaver.size < antall || oppdatert.antallForsøkt >= bestilling.maksAntall) {
+            if (oppgaver.size < antall || oppgaver.size >= gjenstår) {
                 oppdatert = oppdatert.avslutt(PepCacheLukkedeOppgaverTilstand.FERDIG)
                 log.info("$JOBBNAVN: ferdig. Lagret ${oppdatert.antallLagret}, feilet ${oppdatert.antallFeilet}")
             }

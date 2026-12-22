@@ -53,6 +53,16 @@ class PepCacheService(
         pepCacheRepository.hentLukkedeOppgaverMedPepCacheEldreEnn(grense, ferdigstiltFom, ferdigstiltTom, etter, antall, tx)
     }
 
+    /** Antall lukkede oppgaver en bestilling vil forsøke å oppdatere hvis den startes nå. */
+    suspend fun tellLukkedeOppgaver(bestilling: PepCacheLukkedeOppgaverBestilling): Long {
+        val antall = transactionalManager.transactionSuspend { tx ->
+            pepCacheRepository.tellLukkedeOppgaverMedPepCacheEldreEnn(
+                bestilling.grense(LocalDateTime.now()), bestilling.ferdigstiltFom, bestilling.ferdigstiltTom, tx
+            )
+        }
+        return bestilling.maksAntall?.let { minOf(antall, it.toLong()) } ?: antall
+    }
+
     /**
      * Slår opp oppgavene mot sif-abac-pdp én om gangen, utenfor transaksjon, og lagrer resultatet samlet.
      * En oppgave som feiler hoppes over, og gammel verdi i cachen blir stående.

@@ -363,6 +363,33 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
     }
 
     @Test
+    fun `dry-run teller lukkede oppgaver som bestillingen vil oppdatere`() = runTest {
+        val service = get<PepCacheService>()
+        repeat(3) { lagOppgave("TELL-$it", BehandlingStatus.AVSLUTTET) }
+        lagOppgave("TELL-ÅPEN")
+
+        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling())).isEqualTo(3)
+        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling(maksAntall = 2))).isEqualTo(2)
+        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling(minAlderSidenOppfrisking = Period.ofDays(1)))).isEqualTo(0)
+        assertThat(service.tellLukkedeOppgaver(PepCacheLukkedeOppgaverBestilling(ferdigstiltFom = LocalDate.now().plusDays(1)))).isEqualTo(0)
+    }
+
+    @Test
+    fun `lukkede-jobben uten begrensninger oppdaterer alle lukkede oppgaver`() = runTest {
+        val jobb = PepCacheLukkedeOppgaverJobb(get(), batchstørrelse = 2)
+        val saker = listOf("ALLE-1", "ALLE-2", "ALLE-3")
+        val lukkede = saker.map { lagOppgave(it, BehandlingStatus.AVSLUTTET) }
+        saker.forEach { gjørSakKode6(it) }
+
+        jobb.bestill(PepCacheLukkedeOppgaverBestilling())
+        repeat(3) { jobb.kjør() }
+
+        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(jobb.status()?.antallLagret).isEqualTo(3)
+        assertThat(lukkede.map { hentKode6(it) }).containsExactly(true, true, true)
+    }
+
+    @Test
     fun `lukkede-jobben kjører til maks antall og ny bestilling hopper over nylig oppfriskede`() = runTest {
         val jobb = PepCacheLukkedeOppgaverJobb(get(), batchstørrelse = 2)
         val saker = listOf("BESTILT-1", "BESTILT-2", "BESTILT-3")

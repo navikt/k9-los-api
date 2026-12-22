@@ -92,12 +92,7 @@ class PepCacheRepository(
                     ${feltverdi("aktorId")} as aktor_id,
                     ${feltverdi("pleietrengendeAktorId")} as pleietrengende_aktor_id,
                     ${feltverdi("relatertPartAktorid")} as relatert_part_aktor_id
-                    FROM oppgave_v3_part o
-                    LEFT JOIN OPPGAVE_PEP_CACHE opc ON (o.oppgave_ekstern_id = opc.ekstern_id AND opc.omrade = o.omrade_ekstern_id)
-                    WHERE o.oppgavestatus = 'LUKKET'
-                    ${if (ferdigstiltFom != null) "AND o.ferdigstilt_dato >= :fom" else ""}
-                    ${if (ferdigstiltTom != null) "AND o.ferdigstilt_dato <= :tom" else ""}
-                    AND (opc.oppdatert is null OR opc.oppdatert < :grense)
+                    ${lukkedeOppgaverFraOgFilter(ferdigstiltFom, ferdigstiltTom)}
                     AND (COALESCE(opc.oppdatert, :aldri), o.id) > (:markorOppdatert, :markorId)
                     ORDER BY COALESCE(opc.oppdatert, :aldri), o.id
                     LIMIT :limit
@@ -105,15 +100,12 @@ class PepCacheRepository(
         return tx.run(
             queryOf(
                 query,
-                buildMap {
-                    put("aldri", PepCacheMarkør.ALDRI_OPPDATERT)
-                    ferdigstiltFom?.let { put("fom", it) }
-                    ferdigstiltTom?.let { put("tom", it) }
-                    put("grense", grense)
-                    put("markorOppdatert", etter.oppdatert)
-                    put("markorId", etter.id)
-                    put("limit", antall)
-                }
+                lukkedeOppgaverParametre(grense, ferdigstiltFom, ferdigstiltTom) + mapOf(
+                    "aldri" to PepCacheMarkør.ALDRI_OPPDATERT,
+                    "markorOppdatert" to etter.oppdatert,
+                    "markorId" to etter.id,
+                    "limit" to antall,
+                )
             ).map { row ->
                 PepCacheLukketOppgave(
                     markør = PepCacheMarkør(row.localDateTime("sortert_oppdatert"), row.long("id")),
@@ -131,6 +123,36 @@ class PepCacheRepository(
             }.asList
         )
     }
+
+    fun tellLukkedeOppgaverMedPepCacheEldreEnn(
+        grense: LocalDateTime,
+        ferdigstiltFom: LocalDate?,
+        ferdigstiltTom: LocalDate?,
+        tx: TransactionalSession
+    ): Long {
+        return tx.run(
+            queryOf(
+                "SELECT count(*) as antall ${lukkedeOppgaverFraOgFilter(ferdigstiltFom, ferdigstiltTom)}",
+                lukkedeOppgaverParametre(grense, ferdigstiltFom, ferdigstiltTom)
+            ).map { it.long("antall") }.asSingle
+        ) ?: 0
+    }
+
+    private fun lukkedeOppgaverFraOgFilter(ferdigstiltFom: LocalDate?, ferdigstiltTom: LocalDate?) = """
+        FROM oppgave_v3_part o
+        LEFT JOIN OPPGAVE_PEP_CACHE opc ON (o.oppgave_ekstern_id = opc.ekstern_id AND opc.omrade = o.omrade_ekstern_id)
+        WHERE o.oppgavestatus = 'LUKKET'
+        ${if (ferdigstiltFom != null) "AND o.ferdigstilt_dato >= :fom" else ""}
+        ${if (ferdigstiltTom != null) "AND o.ferdigstilt_dato <= :tom" else ""}
+        AND (opc.oppdatert is null OR opc.oppdatert < :grense)
+    """.trimIndent()
+
+    private fun lukkedeOppgaverParametre(grense: LocalDateTime, ferdigstiltFom: LocalDate?, ferdigstiltTom: LocalDate?) =
+        buildMap<String, Any> {
+            ferdigstiltFom?.let { put("fom", it) }
+            ferdigstiltTom?.let { put("tom", it) }
+            put("grense", grense)
+        }
 
     /** Overskriver ikke en nyere verdi, f.eks. skrevet av eventflyten mens jobben ventet på sif-abac-pdp. */
     fun lagre(cache: PepCache, tx: TransactionalSession) {
