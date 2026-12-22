@@ -1,0 +1,84 @@
+package no.nav.k9.los.infrastruktur.abac.cache
+
+import io.github.smiley4.ktoropenapi.delete
+import io.github.smiley4.ktoropenapi.get
+import io.github.smiley4.ktoropenapi.post
+import io.ktor.http.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import no.nav.k9.los.infrastruktur.abac.IPepClient
+import no.nav.k9.los.infrastruktur.rest.RequestContextService
+import org.koin.ktor.ext.inject
+
+internal fun Route.PepCacheForvaltningApi() {
+    val requestContextService by inject<RequestContextService>()
+    val pepClient by inject<IPepClient>()
+    val jobb by inject<PepCacheLukkedeOppgaverJobb>()
+
+    post("/lukkede-oppgaver", {
+        tags("Forvaltning / Pep-cache")
+        description = "Start oppdatering av PEP-cachen for lukkede oppgaver, eldste oppdatering først. " +
+                "Bestillingen ligger i minnet og må gjøres på nytt etter omstart."
+        request { body<PepCacheLukkedeOppgaverBestilling>() }
+        response {
+            HttpStatusCode.OK to { body<PepCacheLukkedeOppgaverStatus>() }
+            HttpStatusCode.BadRequest to { description = "Ugyldige parametre" }
+            HttpStatusCode.Conflict to { description = "En kjøring pågår allerede" }
+            HttpStatusCode.Forbidden to { description = "Mangler tilgang til forvaltning" }
+        }
+    }) {
+        requestContextService.withRequestContext(call) {
+            if (!pepClient.kanLeggeUtDriftsmelding()) {
+                call.respond(HttpStatusCode.Forbidden)
+                return@withRequestContext
+            }
+            val bestilling = call.receive<PepCacheLukkedeOppgaverBestilling>()
+            val feil = bestilling.valider()
+            if (feil != null) {
+                call.respond(HttpStatusCode.BadRequest, feil)
+                return@withRequestContext
+            }
+            val status = jobb.bestill(bestilling)
+            if (status == null) call.respond(HttpStatusCode.Conflict) else call.respond(status)
+        }
+    }
+
+    get("/lukkede-oppgaver", {
+        tags("Forvaltning / Pep-cache")
+        description = "Status for oppdatering av PEP-cachen for lukkede oppgaver"
+        response {
+            HttpStatusCode.OK to { body<PepCacheLukkedeOppgaverStatus>() }
+            HttpStatusCode.NotFound to { description = "Ingen bestilling siden siste omstart" }
+            HttpStatusCode.Forbidden to { description = "Mangler tilgang til forvaltning" }
+        }
+    }) {
+        requestContextService.withRequestContext(call) {
+            if (!pepClient.kanLeggeUtDriftsmelding()) {
+                call.respond(HttpStatusCode.Forbidden)
+                return@withRequestContext
+            }
+            val status = jobb.status()
+            if (status == null) call.respond(HttpStatusCode.NotFound) else call.respond(status)
+        }
+    }
+
+    delete("/lukkede-oppgaver", {
+        tags("Forvaltning / Pep-cache")
+        description = "Stopp pågående oppdatering av PEP-cachen for lukkede oppgaver"
+        response {
+            HttpStatusCode.OK to { body<PepCacheLukkedeOppgaverStatus>() }
+            HttpStatusCode.NotFound to { description = "Ingen bestilling siden siste omstart" }
+            HttpStatusCode.Forbidden to { description = "Mangler tilgang til forvaltning" }
+        }
+    }) {
+        requestContextService.withRequestContext(call) {
+            if (!pepClient.kanLeggeUtDriftsmelding()) {
+                call.respond(HttpStatusCode.Forbidden)
+                return@withRequestContext
+            }
+            val status = jobb.stopp()
+            if (status == null) call.respond(HttpStatusCode.NotFound) else call.respond(status)
+        }
+    }
+}

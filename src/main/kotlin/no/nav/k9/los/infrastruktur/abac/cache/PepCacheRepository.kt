@@ -8,6 +8,7 @@ import kotliquery.sessionOf
 import no.nav.k9.los.infrastruktur.db.util.InClauseHjelper
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
+import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.sql.DataSource
 
@@ -18,9 +19,12 @@ class PepCacheRepository(
         tidspunkt: LocalDateTime = LocalDateTime.now(),
         antall: Int = 1,
         status: Set<Oppgavestatus>,
-        tx: TransactionalSession
+        tx: TransactionalSession,
+        unntattEksternIder: Set<String> = emptySet(),
     ): List<PepCacheInput> {
         val statusParametre = InClauseHjelper.tilParameternavn(status, "status")
+        val unntak = if (unntattEksternIder.isEmpty()) "" else
+            "AND o.oppgave_ekstern_id NOT IN (${InClauseHjelper.tilParameternavn(unntattEksternIder, "unntatt")})"
         val query = """
                     SELECT o.oppgave_ekstern_id, o.omrade_ekstern_id,
                     (select ov.verdi from oppgavefelt_verdi_part ov where ov.oppgave_id = o.id AND ov.feltdefinisjon_ekstern_id = 'saksnummer' AND ov.oppgavestatus IN ($statusParametre)) as saksnummer,
@@ -31,6 +35,7 @@ class PepCacheRepository(
                     LEFT JOIN OPPGAVE_PEP_CACHE opc ON (o.oppgave_ekstern_id = opc.ekstern_id AND opc.omrade = o.omrade_ekstern_id)
                     WHERE o.oppgavestatus IN ($statusParametre)
                     AND (opc.oppdatert is null OR opc.oppdatert < :grense)
+                    $unntak
                     ORDER BY opc.oppdatert NULLS FIRST
                     LIMIT :limit
                 """.trimIndent()
@@ -41,6 +46,9 @@ class PepCacheRepository(
                     put("grense", tidspunkt)
                     put("limit", antall)
                     putAll(InClauseHjelper.parameternavnTilVerdierMap(status.map { it.kode }, "status"))
+                    if (unntattEksternIder.isNotEmpty()) {
+                        putAll(InClauseHjelper.parameternavnTilVerdierMap(unntattEksternIder, "unntatt"))
+                    }
                 }
             ).map { row ->
                 PepCacheInput(
@@ -57,6 +65,74 @@ class PepCacheRepository(
         )
     }
 
+    /**
+     * Lukkede oppgaver med PEP-cache eldre enn [grense], eldste oppdatering først. Oppgaver uten cache kommer aller først.
+     * Blar med [etter] som nøkkel, slik at oppgaver som feilet ikke hentes på nytt i neste batch.
+     */
+    fun hentLukkedeOppgaverMedPepCacheEldreEnn(
+        grense: LocalDateTime,
+        ferdigstiltFom: LocalDate?,
+        ferdigstiltTom: LocalDate?,
+        etter: PepCacheMarkør,
+        antall: Int,
+        tx: TransactionalSession
+    ): List<PepCacheLukketOppgave> {
+        fun feltverdi(felt: String) = """
+            (select ov.verdi from oppgavefelt_verdi_part ov
+             where ov.oppgave_id = o.id
+               AND ov.oppgavestatus = 'LUKKET'
+               AND ov.ferdigstilt_dato = o.ferdigstilt_dato
+               AND ov.feltdefinisjon_ekstern_id = '$felt')
+        """.trimIndent()
+
+        val query = """
+                    SELECT o.id, o.oppgave_ekstern_id, o.omrade_ekstern_id,
+                    COALESCE(opc.oppdatert, :aldri) as sortert_oppdatert,
+                    ${feltverdi("saksnummer")} as saksnummer,
+                    ${feltverdi("aktorId")} as aktor_id,
+                    ${feltverdi("pleietrengendeAktorId")} as pleietrengende_aktor_id,
+                    ${feltverdi("relatertPartAktorid")} as relatert_part_aktor_id
+                    FROM oppgave_v3_part o
+                    LEFT JOIN OPPGAVE_PEP_CACHE opc ON (o.oppgave_ekstern_id = opc.ekstern_id AND opc.omrade = o.omrade_ekstern_id)
+                    WHERE o.oppgavestatus = 'LUKKET'
+                    ${if (ferdigstiltFom != null) "AND o.ferdigstilt_dato >= :fom" else ""}
+                    ${if (ferdigstiltTom != null) "AND o.ferdigstilt_dato <= :tom" else ""}
+                    AND (opc.oppdatert is null OR opc.oppdatert < :grense)
+                    AND (COALESCE(opc.oppdatert, :aldri), o.id) > (:markorOppdatert, :markorId)
+                    ORDER BY COALESCE(opc.oppdatert, :aldri), o.id
+                    LIMIT :limit
+                """.trimIndent()
+        return tx.run(
+            queryOf(
+                query,
+                buildMap {
+                    put("aldri", PepCacheMarkør.ALDRI_OPPDATERT)
+                    ferdigstiltFom?.let { put("fom", it) }
+                    ferdigstiltTom?.let { put("tom", it) }
+                    put("grense", grense)
+                    put("markorOppdatert", etter.oppdatert)
+                    put("markorId", etter.id)
+                    put("limit", antall)
+                }
+            ).map { row ->
+                PepCacheLukketOppgave(
+                    markør = PepCacheMarkør(row.localDateTime("sortert_oppdatert"), row.long("id")),
+                    input = PepCacheInput(
+                        row.string("oppgave_ekstern_id"),
+                        row.stringOrNull("saksnummer"),
+                        listOfNotNull(
+                            row.stringOrNull("aktor_id"),
+                            row.stringOrNull("pleietrengende_aktor_id"),
+                            row.stringOrNull("relatert_part_aktor_id")
+                        ),
+                        Områder.fraEksternId(row.string("omrade_ekstern_id")),
+                    ),
+                )
+            }.asList
+        )
+    }
+
+    /** Overskriver ikke en nyere verdi, f.eks. skrevet av eventflyten mens jobben ventet på sif-abac-pdp. */
     fun lagre(cache: PepCache, tx: TransactionalSession) {
         tx.run(
             queryOf("""
@@ -71,6 +147,7 @@ class PepCacheRepository(
                     egen_ansatt = :egen_ansatt,
                     kode7_eller_egen_ansatt = :kode7_eller_egen_ansatt,
                     oppdatert = :oppdatert
+                WHERE OPPGAVE_PEP_CACHE.oppdatert <= excluded.oppdatert
             """, mapOf(
                 "omrade" to cache.område.eksternId,
                 "ekstern_id" to cache.eksternId,

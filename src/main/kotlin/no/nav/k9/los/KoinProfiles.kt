@@ -49,6 +49,7 @@ import no.nav.k9.los.driftsmelding.DriftsmeldingRepository
 import no.nav.k9.los.driftsmelding.DriftsmeldingTjeneste
 import no.nav.k9.los.forvaltning.ForvaltningRepository
 import no.nav.k9.los.infrastruktur.abac.*
+import no.nav.k9.los.infrastruktur.abac.cache.PepCacheLukkedeOppgaverJobb
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheRepository
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
 import no.nav.k9.los.infrastruktur.azuregraph.AzureGraphService
@@ -552,6 +553,8 @@ fun common(app: Application, config: Configuration) = module {
             appversjonsvakt = get(),
         )
     }
+
+    single { PepCacheLukkedeOppgaverJobb(pepCacheService = get()) }
 
     single<ForvaltningRepository> {
         ForvaltningRepository(

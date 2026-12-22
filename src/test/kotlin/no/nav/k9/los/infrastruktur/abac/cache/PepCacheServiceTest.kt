@@ -56,7 +56,9 @@ import org.koin.test.get
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Period
 import java.util.*
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -267,6 +269,161 @@ class PepCacheServiceTest : KoinTest, AbstractPostgresTest() {
         get<Appversjonsvakt>().taOver()
         jobb.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(gyldighet = Duration.ZERO)
         assertThat(hentCache()?.kode6).isEqualTo(true)
+    }
+
+    private fun lagOppgave(saksnummer: String, status: BehandlingStatus = BehandlingStatus.UTREDES): String {
+        val eksternId = UUID.randomUUID().toString()
+        gjørSakOrdinær(saksnummer)
+        get<K9SakEventHandler>().prosesser(lagBehandlingprosessEventMedStatus(eksternId, saksnummer, status))
+        return eksternId
+    }
+
+    private fun gjørSakFeilende(saksnummer: String) {
+        coEvery { pepClient.diskresjonskoderForSak(eq(saksnummer), eq(Områder.K9)) } throws IllegalStateException("feil")
+    }
+
+    private fun hentKode6(eksternId: String) = get<PepCacheRepository>().hent(Områder.K9, eksternId)?.kode6
+
+    private fun bestilling(maksAntall: Int = 100, minAlder: Period = Period.ZERO) =
+        PepCacheLukkedeOppgaverBestilling(maksAntall = maksAntall, minAlderSidenOppfrisking = minAlder)
+
+    @Test
+    fun `lukkede oppgaver hentes med eldste oppfrisking først og blar videre fra markøren`() = runTest {
+        val service = get<PepCacheService>()
+        val første = lagOppgave("SORT-1", BehandlingStatus.AVSLUTTET)
+        val andre = lagOppgave("SORT-2", BehandlingStatus.AVSLUTTET)
+        lagOppgave("SORT-ÅPEN")
+        val grense = LocalDateTime.now()
+        val tredje = lagOppgave("SORT-3", BehandlingStatus.AVSLUTTET)
+
+        val side1 = service.hentLukkedeOppgaver(grense, null, null, PepCacheMarkør.START, antall = 1)
+        assertThat(side1.map { it.input.eksternId }).containsExactly(første)
+        val side2 = service.hentLukkedeOppgaver(grense, null, null, side1.last().markør, antall = 10)
+        assertThat(side2.map { it.input.eksternId }).containsExactly(andre)
+        assertThat(side2.map { it.input.eksternId }).doesNotContain(tredje)
+    }
+
+    @Test
+    fun `lukkede oppgaver filtreres på ferdigstilt dato`() = runTest {
+        val service = get<PepCacheService>()
+        lagOppgave("DATO-1", BehandlingStatus.AVSLUTTET)
+        val grense = LocalDateTime.now()
+        val iMorgen = LocalDate.now().plusDays(1)
+
+        assertThat(service.hentLukkedeOppgaver(grense, null, iMorgen, PepCacheMarkør.START, 10)).hasSize(1)
+        assertThat(service.hentLukkedeOppgaver(grense, iMorgen, null, PepCacheMarkør.START, 10)).isEmpty()
+    }
+
+    @Test
+    fun `enkeltfeil hoppes over og resten lagres`() = runTest {
+        val a = lagOppgave("FEIL-A")
+        val b = lagOppgave("FEIL-B")
+        val c = lagOppgave("FEIL-C")
+        gjørSakKode6("FEIL-A")
+        gjørSakFeilende("FEIL-B")
+        gjørSakKode6("FEIL-C")
+
+        val resultat = get<PepCacheService>().oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(Duration.ZERO, antall = 10)
+
+        assertThat(resultat.avbrutt).isFalse()
+        assertThat(resultat.antallBehandlet).isEqualTo(3)
+        assertThat(resultat.lagret).containsExactlyInAnyOrder(a, c)
+        assertThat(resultat.feilet).containsExactly(b)
+        assertThat(hentKode6(b)).isEqualTo(false)
+    }
+
+    @Test
+    fun `feil på rad avbryter batchen og regnes ikke som forsøkt`() = runTest {
+        val ok = lagOppgave("RAD-OK")
+        listOf("RAD-1", "RAD-2", "RAD-3", "RAD-4").forEach { lagOppgave(it); gjørSakFeilende(it) }
+        gjørSakKode6("RAD-OK")
+        clearMocks(pepClient, answers = false)
+
+        val resultat = get<PepCacheService>().oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn(Duration.ZERO, antall = 10)
+
+        assertThat(resultat.avbrutt).isTrue()
+        assertThat(resultat.antallBehandlet).isEqualTo(1)
+        assertThat(resultat.lagret).containsExactly(ok)
+        assertThat(resultat.feilet).isEmpty()
+        coVerify(exactly = PepCacheService.MAKS_FEIL_PÅ_RAD + 1) { pepClient.diskresjonskoderForSak(any(), any()) }
+    }
+
+    @Test
+    fun `lagre overskriver ikke en nyere verdi`() {
+        val repository = get<PepCacheRepository>()
+        val eksternId = UUID.randomUUID().toString()
+        val nå = LocalDateTime.now()
+
+        get<TransactionalManager>().transaction { tx ->
+            repository.lagre(PepCache(eksternId, Områder.K9, kode6 = true, kode7 = false, egenAnsatt = false, oppdatert = nå), tx)
+            repository.lagre(PepCache(eksternId, Områder.K9, kode6 = false, kode7 = false, egenAnsatt = false, oppdatert = nå.minusSeconds(1)), tx)
+        }
+
+        assertThat(repository.hent(Områder.K9, eksternId)?.kode6).isEqualTo(true)
+    }
+
+    @Test
+    fun `lukkede-jobben kjører til maks antall og ny bestilling hopper over nylig oppfriskede`() = runTest {
+        val jobb = PepCacheLukkedeOppgaverJobb(get(), batchstørrelse = 2)
+        val saker = listOf("BESTILT-1", "BESTILT-2", "BESTILT-3")
+        val lukkede = saker.map { lagOppgave(it, BehandlingStatus.AVSLUTTET) }
+        saker.forEach { gjørSakKode6(it) }
+
+        jobb.kjør()
+        assertThat(jobb.status()).isNull()
+
+        assertThat(jobb.bestill(bestilling(maksAntall = 2))).isNotNull()
+        assertThat(jobb.bestill(bestilling())).isNull()
+        repeat(3) { jobb.kjør() }
+        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(jobb.status()?.antallLagret).isEqualTo(2)
+        assertThat(lukkede.map { hentKode6(it) }).containsExactly(true, true, false)
+
+        clearMocks(pepClient, answers = false)
+        jobb.bestill(bestilling(minAlder = Period.ofDays(1)))
+        repeat(2) { jobb.kjør() }
+        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.FERDIG)
+        assertThat(jobb.status()?.antallLagret).isEqualTo(0)
+        coVerify(exactly = 0) { pepClient.diskresjonskoderForSak(any(), any()) }
+    }
+
+    @Test
+    fun `lukkede-jobben stopper når sif-abac-pdp har feilet for lenge`() = runTest {
+        var nå = LocalDateTime.now()
+        val jobb = PepCacheLukkedeOppgaverJobb(get(), klokke = { nå })
+        val saker = listOf("NEDE-1", "NEDE-2", "NEDE-3")
+        saker.forEach { lagOppgave(it, BehandlingStatus.AVSLUTTET); gjørSakFeilende(it) }
+        nå = LocalDateTime.now()
+        jobb.bestill(bestilling())
+
+        jobb.kjør()
+        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.PÅGÅR)
+        assertThat(jobb.status()?.antallFeilet).isEqualTo(0)
+
+        repeat(10) {
+            nå = nå.plusMinutes(31)
+            jobb.kjør()
+        }
+        assertThat(jobb.status()?.tilstand).isEqualTo(PepCacheLukkedeOppgaverTilstand.AVBRUTT)
+    }
+
+    @Test
+    fun `åpne-jobben setter feilende oppgave i karantene og prøver igjen senere`() = runTest {
+        var nå = LocalDateTime.now()
+        val jobb = PepCacheÅpneOppgaverJobb(get(), gyldighet = Duration.ZERO, klokke = { nå })
+        lagOppgave("KARANTENE-OK")
+        val feilende = lagOppgave("KARANTENE-FEIL")
+        gjørSakFeilende("KARANTENE-FEIL")
+        clearMocks(pepClient, answers = false)
+
+        jobb.kjør()
+        jobb.kjør()
+        coVerify(exactly = 1) { pepClient.diskresjonskoderForSak("KARANTENE-FEIL", any()) }
+
+        gjørSakKode6("KARANTENE-FEIL")
+        nå = nå.plusHours(2)
+        jobb.kjør()
+        assertThat(hentKode6(feilende)).isEqualTo(true)
     }
 
     @Test

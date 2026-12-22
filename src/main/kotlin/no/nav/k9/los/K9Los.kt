@@ -53,7 +53,10 @@ import no.nav.k9.los.domeneadaptere.statistikk.StatistikkApi
 import no.nav.k9.los.driftsmelding.DriftsmeldingerApi
 import no.nav.k9.los.forvaltning.K9ForvaltningApis
 import no.nav.k9.los.infrastruktur.abac.SifAbacPdpUtilgjengeligException
+import no.nav.k9.los.infrastruktur.abac.cache.PepCacheForvaltningApi
+import no.nav.k9.los.infrastruktur.abac.cache.PepCacheLukkedeOppgaverJobb
 import no.nav.k9.los.infrastruktur.abac.cache.PepCacheService
+import no.nav.k9.los.infrastruktur.abac.cache.PepCacheÅpneOppgaverJobb
 import no.nav.k9.los.infrastruktur.db.Appversjonsvakt
 import no.nav.k9.los.infrastruktur.db.DB_AWARE_PARALLELISM
 import no.nav.k9.los.infrastruktur.db.migrate
@@ -297,6 +300,7 @@ private fun Route.forvaltningApi() {
                 K9ForvaltningApis()
                 route("eventlager") { EventlagerApi() }
                 route("statistikk") { StatistikkApi() }
+                route("pep-cache") { PepCacheForvaltningApi() }
             }
         }
     }
@@ -348,7 +352,8 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
 
     val oppgavestatistikkTjeneste = koin.get<OppgavestatistikkTjeneste>()
 
-    val pepCacheService = koin.get<PepCacheService>()
+    val pepCacheÅpneOppgaverJobb = PepCacheÅpneOppgaverJobb(koin.get<PepCacheService>())
+    val pepCacheLukkedeOppgaverJobb = koin.get<PepCacheLukkedeOppgaverJobb>()
     val statusFordelingService = koin.get<StatusFordelingService>()
     val inngangOgFerdigstilteService = koin.get<InngangOgFerdigstilteService>()
     val dagensTallService = koin.get<no.nav.k9.los.nøkkeltall.avdelingsleder.dagenstall.K9DagensTallService>()
@@ -394,16 +399,28 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 })
         }
 
-        // Hyppig oppdatering i arbeidstiden
         add(
             PlanlagtJobb.Periodisk(
-                navn = "PepCacheOppdatererArbeidstid",
+                navn = PepCacheÅpneOppgaverJobb.JOBBNAVN,
                 prioritet = lavPrioritet,
-                intervall = 5.seconds,
-                tidsvindu = utvidetArbeidstid,
+                intervall = 1.minutes,
+                tidsvindu = heleTiden,
                 startForsinkelse = 1.minutes
             ) {
-                pepCacheService.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn()
+                pepCacheÅpneOppgaverJobb.kjør()
+            }
+        )
+
+        // Gjør ingenting før noen bestiller via forvaltningsendepunktet pep-cache/lukkede-oppgaver
+        add(
+            PlanlagtJobb.Periodisk(
+                navn = PepCacheLukkedeOppgaverJobb.JOBBNAVN,
+                prioritet = lavPrioritet,
+                intervall = 10.seconds,
+                tidsvindu = heleTiden,
+                startForsinkelse = 1.minutes
+            ) {
+                pepCacheLukkedeOppgaverJobb.kjør()
             }
         )
 
@@ -440,19 +457,6 @@ fun Application.konfigurerJobber(koin: Koin, configuration: Configuration) {
                 startForsinkelse = 1.minutes
             ) {
                 oppgavestatistikkTjeneste.spillAvUsendtStatistikk()
-            }
-        )
-
-        // Sjeldnere oppdatering utenfor arbeidstiden
-        add(
-            PlanlagtJobb.Periodisk(
-                navn = "PepCacheOppdatererUtenforArbeidstid",
-                prioritet = lavPrioritet,
-                intervall = 30.seconds,
-                tidsvindu = utvidetArbeidstid.komplement(),
-                startForsinkelse = 1.minutes
-            ) {
-                pepCacheService.oppdaterCacheForÅpneOgVentendeOppgaverEldreEnn()
             }
         )
 
