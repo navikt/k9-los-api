@@ -153,39 +153,41 @@ class SakEventTilOppgaveMapperTest {
     }
 
     @Test
-    fun `klage og anke gir klageoppgave`() {
-        listOf(BehandlingType.KLAGE, BehandlingType.ANKE).forEach { behandlingType ->
-            assertThat(SakEventTilOppgaveMapper.utledOppgavetype(lagEvent(behandlingTypeKode = behandlingType.kode)))
-                .isEqualTo(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE)
+    fun `klage mappes til klageoppgave med egen reservasjonsnøkkel`() {
+        val event = lagEvent(behandlingTypeKode = BehandlingType.KLAGE.kode)
+            .copy(påklagdBehandlingTypeKode = BehandlingType.REVURDERING.kode)
+        val vanlig = SakEventTilOppgaveMapper.lagOppgaveDto(
+            lagEventLagret(event.copy(aksjonspunktTilstander = listOf(ap(MANUELT_AP)))),
+            null,
+            1,
+        ).dto
+        val hosBeslutter = SakEventTilOppgaveMapper.lagOppgaveDto(
+            lagEventLagret(event.copy(aksjonspunktTilstander = listOf(ap(FATTER_VEDTAK_AP)))),
+            null,
+            1,
+        ).dto
+
+        assertThat(vanlig.type).isEqualTo(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE)
+        assertThat(vanlig.status).isEqualTo(Oppgavestatus.AAPEN)
+        assertThat(vanlig.reservasjonsnøkkel).isEqualTo("UPY_k_1234567890123")
+        assertThat(vanlig.feltverdier.verdiFor(UngdomsprogramytelsenFelter.Behandling.TYPEKODE.id))
+            .isEqualTo(BehandlingType.KLAGE.kode)
+        assertThat(vanlig.feltverdier.verdiFor(UngdomsprogramytelsenFelter.Behandling.PÅKLAGDBEHANDLINGTYPEKODE.id))
+            .isEqualTo(BehandlingType.REVURDERING.kode)
+        assertThat(hosBeslutter.reservasjonsnøkkel).isEqualTo("UPY_k_1234567890123_beslutter")
+    }
+
+    @Test
+    fun `klage krever påklagd behandlingstype`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            feltverdier(lagEvent(behandlingTypeKode = BehandlingType.KLAGE.kode))
         }
     }
 
     @Test
-    fun `klage og anke mappes til klageoppgave med egen reservasjonsnøkkel`() {
-        listOf(BehandlingType.KLAGE, BehandlingType.ANKE).forEach { behandlingType ->
-            val vanlig = SakEventTilOppgaveMapper.lagOppgaveDto(
-                lagEventLagret(lagEvent(behandlingTypeKode = behandlingType.kode, aksjonspunktTilstander = listOf(ap(MANUELT_AP)))),
-                null,
-                1,
-            ).dto
-            val hosBeslutter = SakEventTilOppgaveMapper.lagOppgaveDto(
-                lagEventLagret(lagEvent(behandlingTypeKode = behandlingType.kode, aksjonspunktTilstander = listOf(ap(FATTER_VEDTAK_AP)))),
-                null,
-                1,
-            ).dto
-
-            assertThat(vanlig.type).isEqualTo(UngOppgavetypenavn.UNGDOMSPROGRAMYTELSENKLAGE)
-            assertThat(vanlig.status).isEqualTo(Oppgavestatus.AAPEN)
-            assertThat(vanlig.reservasjonsnøkkel).isEqualTo("UPY_k_1234567890123")
-            assertThat(vanlig.feltverdier.verdiFor(UngdomsprogramytelsenFelter.Behandling.TYPEKODE.id))
-                .isEqualTo(behandlingType.kode)
-            assertThat(hosBeslutter.reservasjonsnøkkel).isEqualTo("UPY_k_1234567890123_beslutter")
-        }
-    }
-
-    @Test
-    fun `tilbakekreving og udefinert behandlingstype er ugyldig`() {
+    fun `behandlingstyper som ikke støttes av UngSak avvises`() {
         listOf(
+            BehandlingType.ANKE,
             BehandlingType.TILBAKEKREVING,
             BehandlingType.REVURDERING_TILBAKEKREVING,
             BehandlingType.UDEFINERT,

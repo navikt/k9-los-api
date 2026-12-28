@@ -34,7 +34,7 @@ class UngNyeOgFerdigstilteService(
         KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"),
     )
     private val behandlingstyper = mapOf(
-        "KLAGE" to setOf(BehandlingType.KLAGE.kode, BehandlingType.ANKE.kode),
+        "KLAGE" to setOf(BehandlingType.KLAGE.kode),
         "FEILUTBETALING" to setOf(BehandlingType.TILBAKEKREVING.kode, BehandlingType.REVURDERING_TILBAKEKREVING.kode),
     )
     private val område = Områder.UNGDOMSPROGRAMYTELSEN

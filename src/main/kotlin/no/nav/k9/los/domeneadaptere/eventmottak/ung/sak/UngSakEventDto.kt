@@ -60,4 +60,6 @@ data class UngSakEventDto(
 
     val behandlingstidFrist: LocalDate? = null,
     val behandlingsårsaker: List<String> = emptyList(),
+
+    val påklagdBehandlingTypeKode: String? = null,
 )

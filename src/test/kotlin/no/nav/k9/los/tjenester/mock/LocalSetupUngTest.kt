@@ -32,7 +32,7 @@ class LocalSetupUngTest : AbstractK9LosIntegrationTest() {
         localSetup.initUngKlageoppgaver(10)
 
         val antall = get<OppgaveQueryService>()
-            .tellOppgaver(Områder.UNGDOMSPROGRAMYTELSEN, BehandlingType.KLAGE, BehandlingType.ANKE)
+            .tellOppgaver(Områder.UNGDOMSPROGRAMYTELSEN, BehandlingType.KLAGE)
         assertEquals(10L, antall)
     }
 

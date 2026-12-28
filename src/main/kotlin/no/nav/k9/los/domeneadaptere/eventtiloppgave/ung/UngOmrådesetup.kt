@@ -82,13 +82,13 @@ class UngOmrådesetup(
             beskrivelse = "Behandlingstype",
             uttømmende = true,
             verdier = BehandlingType.entries
+                .filterNot { it == BehandlingType.ANKE }
                 .map { behandlingType ->
                     val (gruppering, synlighet, rekkefølge) = when (behandlingType) {
                         BehandlingType.FØRSTEGANGSSØKNAD,
                         BehandlingType.REVURDERING -> Triple("Ordinærbehandling", Synlighet.OVER_STREKEN, 1)
 
-                        BehandlingType.KLAGE,
-                        BehandlingType.ANKE -> Triple("Klage", Synlighet.OVER_STREKEN, 2)
+                        BehandlingType.KLAGE -> Triple("Klage", Synlighet.OVER_STREKEN, 2)
 
                         BehandlingType.TILBAKEKREVING,
                         BehandlingType.REVURDERING_TILBAKEKREVING -> Triple("Tilbakekreving", Synlighet.OVER_STREKEN, 3)

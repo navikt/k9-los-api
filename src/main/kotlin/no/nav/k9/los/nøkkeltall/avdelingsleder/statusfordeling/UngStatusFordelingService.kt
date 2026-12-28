@@ -50,7 +50,7 @@ class UngStatusFordelingService(
             byggStatuskort(KodeOgNavn("BEHANDLINGER", "Behandlinger"), tilgang),
             byggStatuskort(
                 KodeOgNavn("KLAGE", "Klager"), tilgang,
-                behandlingstyper(BehandlingType.KLAGE, BehandlingType.ANKE),
+                behandlingstyper(BehandlingType.KLAGE),
             ),
             byggStatuskort(
                 KodeOgNavn("FEILUTBETALING", "Feilutbetalinger"), tilgang,
