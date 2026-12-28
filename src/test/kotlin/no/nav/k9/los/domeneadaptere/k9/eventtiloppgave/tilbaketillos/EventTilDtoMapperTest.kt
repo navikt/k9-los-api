@@ -7,6 +7,7 @@ import assertk.assertions.matchesPredicate
 import no.nav.k9.los.domeneadaptere.k9.eventmottak.K9TilbakeEventDtoBuilder
 import no.nav.k9.los.domeneadaptere.eventmottak.k9.tilbakekrav.AksjonspunktDefinisjonK9Tilbake
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.tilbaketillos.TilbakeEventTilOppgaveMapper
+import no.nav.k9.los.kodeverk.AksjonspunktStatus
 import no.nav.k9.los.oppgavemottak.OppgaveFeltverdiDto
 import org.junit.jupiter.api.Test
 
@@ -14,6 +15,34 @@ private fun verdierFor(feltverdier: List<OppgaveFeltverdiDto>, nøkkel: String):
     feltverdier.filter { it.nøkkel == nøkkel }.map { it.verdi }
 
 class EventTilDtoMapperTest {
+    @Test
+    fun `beholder datoformatet fra tilbakehendelsen og beløp større enn Int`() {
+        val event = K9TilbakeEventDtoBuilder().foreslåVedtak().build().copy(
+            førsteFeilutbetaling = "2020:06- 01",
+            feilutbetaltBeløp = 3_000_000_000L,
+        )
+
+        val feltverdier = TilbakeEventTilOppgaveMapper.lagOppgaveDto(event, null).feltverdier
+
+        assertThat(verdierFor(feltverdier, "førsteFeilutbetalingDato")).containsOnly("2020:06- 01")
+        assertThat(verdierFor(feltverdier, "feilutbetaltBeløp")).containsOnly("3000000000")
+    }
+
+    @Test
+    fun `beholder alle løsbare aksjonspunkter selv om feltet er definert som enkeltverdi`() {
+        val løsbare = listOf(
+            AksjonspunktDefinisjonK9Tilbake.VURDER_TILBAKEKREVING.kode,
+            AksjonspunktDefinisjonK9Tilbake.VURDER_FORELDELSE.kode,
+        )
+        val event = K9TilbakeEventDtoBuilder().foreslåVedtak().build().copy(
+            aksjonspunktKoderMedStatusListe = løsbare.associateWith { AksjonspunktStatus.OPPRETTET.kode }.toMutableMap(),
+        )
+
+        val feltverdier = TilbakeEventTilOppgaveMapper.lagOppgaveDto(event, null).feltverdier
+
+        assertThat(verdierFor(feltverdier, "løsbartAksjonspunkt")).containsOnly(*løsbare.toTypedArray())
+    }
+
     @Test
     fun `5005 skal gi til beslutter`() {
         val k9TilbakeEvent = K9TilbakeEventDtoBuilder().hosBeslutter().build()

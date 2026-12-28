@@ -1,6 +1,5 @@
 package no.nav.k9.los.domeneadaptere.eventtiloppgave.k9
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.opentelemetry.instrumentation.annotations.WithSpan
 import no.nav.k9.kodeverk.behandling.BehandlingResultatType
 import no.nav.k9.kodeverk.behandling.BehandlingStegType
@@ -14,18 +13,16 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.klagetillos.KlageEventTil
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9BehandlendeEnhet
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9FagsakYtelseType
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.kodeverk.K9Fagsystem
-import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.oppgavedefinisjon.K9Felter
+import no.nav.k9.los.domeneadaptere.eventtiloppgave.k9.oppgavedefinisjon.K9Oppgavetyper
 import no.nav.k9.los.kodeverk.*
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.FeltdefinisjonTjeneste
-import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.FeltdefinisjonerDto
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.KodeverkDto
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.KodeverkVerdiDto
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.Synlighet
 import no.nav.k9.los.oppgavedefinisjon.omraade.OmrådeRepository
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
-import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavetypeDto
 import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavetypeTjeneste
-import no.nav.k9.los.oppgavedefinisjon.oppgavetype.OppgavetyperDto
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import no.nav.k9.klage.kodeverk.behandling.aksjonspunkt.AksjonspunktDefinisjon as KlageAksjonspunktDefinisjon
@@ -50,48 +47,13 @@ class K9Områdesetup(
     /**
      * Ajourholder alle oppgavetypene for området i ett kall.
      *
-     * [OppgavetypeTjeneste.oppdater] har erstatt-semantikk per område: oppgavetyper som ikke ligger i
-     * den innkommende dtoen blir slettet. Definisjonene er delt over flere filer av praktiske hensyn,
-     * men de må derfor slås sammen til ett komplett sett før de sendes inn — ellers ville hver fil
-     * slettet oppgavetypene til de foregående.
+     * [OppgavetypeTjeneste.oppdater] sletter oppgavetyper som ikke er med i det innsendte settet.
      */
     @WithSpan
     private fun ajourholdOppgavetyper() {
-        val oppgavetyper = listOf(
-            "/adapterdefinisjoner/k9-oppgavetyper-k9sak.json" to config.k9FrontendUrl(),
-            "/adapterdefinisjoner/k9-oppgavetyper-k9klage.json" to config.k9FrontendUrl(),
-            "/adapterdefinisjoner/k9-oppgavetyper-k9tilbake.json" to config.k9FrontendUrl(),
-            "/adapterdefinisjoner/k9-oppgavetyper-k9punsj.json" to config.k9PunsjFrontendUrl(),
-        ).flatMap { (oppgavedefinisjon, frontendUrl) ->
-            lesOppgavetyper(oppgavedefinisjon, frontendUrl)
-        }.toSet()
-
-        oppgavetypeTjeneste.oppdater(
-            OppgavetyperDto(
-                område = område,
-                oppgavetyper = oppgavetyper
-            )
-        )
-        log.info("ajourholdt ${oppgavetyper.size} oppgavetyper for område $område")
-    }
-
-    private fun lesOppgavetyper(oppgavedefinisjon: String, frontendUrl: String): Set<OppgavetypeDto> {
-        val oppgavetyperDto = LosObjectMapper.instance.readValue(
-            K9Områdesetup::class.java.getResource(oppgavedefinisjon)!!
-                .readText(),
-            OppgavetyperDto::class.java
-        )
-        require(oppgavetyperDto.område == område) {
-            "Oppgavedefinisjonen $oppgavedefinisjon hører til område ${oppgavetyperDto.område}, forventet $område"
-        }
-        return oppgavetyperDto.oppgavetyper.map { oppgavetypeDto ->
-            oppgavetypeDto.copy(
-                oppgavebehandlingsUrlTemplate = oppgavetypeDto.oppgavebehandlingsUrlTemplate?.replace(
-                    "{baseUrl}",
-                    frontendUrl
-                )
-            )
-        }.toSet()
+        val oppgavetyper = K9Oppgavetyper.tilDto(config.k9FrontendUrl(), config.k9PunsjFrontendUrl())
+        oppgavetypeTjeneste.oppdater(oppgavetyper)
+        log.info("ajourholdt ${oppgavetyper.oppgavetyper.size} oppgavetyper for område $område")
     }
 
     private fun opprettOmråde() {
@@ -100,14 +62,8 @@ class K9Områdesetup(
     }
 
     private fun oppdaterFeltdefinisjoner() {
-        val objectMapper = jacksonObjectMapper()
-        val feltdefinisjonerDto = objectMapper.readValue(
-            K9Områdesetup::class.java.getResource("/adapterdefinisjoner/k9-feltdefinisjoner-v2.json")!!
-                .readText(),
-            FeltdefinisjonerDto::class.java
-        )
         log.info("Oppretter/oppdaterer feltdefinisjoner for område $område")
-        feltdefinisjonTjeneste.oppdater(feltdefinisjonerDto)
+        feltdefinisjonTjeneste.oppdater(K9Felter.tilDto())
     }
 
     private fun oppdaterKodeverk() {

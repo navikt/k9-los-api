@@ -8,10 +8,10 @@ LOS er strukturert etter "package-by-feature".
 # Arkitektur
 Los mottar hendelser fra fagsystemene i k9: K9-sak, K9-klage, K9-tilbake (fptilbake) og K9-punsj. Hendelsene blir 
 mellomlagret i en eventjournal før den blir transformert og lastet inn i en k9-agnostisk oppgavemodell.
-Oppgavemodellen en en key-/value store med basisfunksjonalitet for reservasjon, status (åpen/lukket mm.), mens innholdet
-i key-/value storen er basert på en json-spesifikasjon som lastes inn i applikasjonen ved oppstart. Systemet har også 
-støtte for at alt bortsett fra oppgavemodellen bor i separate applikasjoner som laster inn spesifikasjoner og
-oppgavedata via REST, men dette er p.t. sovende funksjonalitet.
+Oppgavemodellen lagrer felt som nøkkel–verdi-par og håndterer blant annet reservasjon og oppgavestatus.
+K9, Aktivitetspenger og Ungdomsprogramytelsen definerer felt og oppgavetyper i Kotlin under `domeneadaptere/eventtiloppgave`.
+Los registrerer definisjonene ved oppstart. Systemet støtter også innsending av definisjoner og oppgavedata via REST
+fra separate applikasjoner, men denne funksjonen er ikke i bruk.
 
 # Arbeidsflyt
 - Los kan motta hendelsesmeldinger fra fagsystemer som vil melde inn arbeidsoppgaver, enten via REST eller Kafka.

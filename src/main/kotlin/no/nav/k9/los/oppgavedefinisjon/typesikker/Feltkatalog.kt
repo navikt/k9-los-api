@@ -5,6 +5,7 @@ import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.FeltdefinisjonerDto
 import no.nav.k9.los.oppgavedefinisjon.feltdefinisjon.Synlighet
 import no.nav.k9.los.oppgavedefinisjon.omraade.Områder
 import no.nav.k9.los.oppgaveuthenting.query.mapping.transientfeltutleder.TransientFeltutleder
+import no.nav.k9.sak.typer.Periode
 import no.nav.ung.kodeverk.api.Kodeverdi
 import java.time.Duration
 import java.time.LocalDate
@@ -36,8 +37,9 @@ abstract class Feltgruppe {
         synlighet: Synlighet,
         beskrivelse: String? = null,
         kodeverk: KClass<*>? = null,
+        kodeverkId: String? = null,
     ) = registrer(
-        Enkeltfelt(id, visningsnavn, beskrivelse, Datatype.STRING, synlighet, kodeverk?.java?.simpleName, null, { it }, { it })
+        Enkeltfelt(id, visningsnavn, beskrivelse, Datatype.STRING, synlighet, kodeverkId ?: kodeverk?.java?.simpleName, null, { it }, { it })
     )
 
     protected fun stringliste(
@@ -46,8 +48,9 @@ abstract class Feltgruppe {
         synlighet: Synlighet,
         beskrivelse: String? = null,
         kodeverk: KClass<*>? = null,
+        kodeverkId: String? = null,
     ) = registrer(
-        Listefelt(id, visningsnavn, beskrivelse, Datatype.STRING, synlighet, kodeverk?.java?.simpleName, { it }, { it })
+        Listefelt(id, visningsnavn, beskrivelse, Datatype.STRING, synlighet, kodeverkId ?: kodeverk?.java?.simpleName, { it }, { it })
     )
 
     protected fun boolean(
@@ -64,11 +67,22 @@ abstract class Feltgruppe {
         visningsnavn: String,
         synlighet: Synlighet,
         beskrivelse: String? = null,
+        trunkerTilMikrosekunder: Boolean = true,
     ) = registrer(
         Enkeltfelt(
             id, visningsnavn, beskrivelse, Datatype.TIMESTAMP, synlighet, null, null,
-            { it.truncatedTo(ChronoUnit.MICROS).toString() }, LocalDateTime::parse,
+            { if (trunkerTilMikrosekunder) it.truncatedTo(ChronoUnit.MICROS).toString() else it.toString() },
+            LocalDateTime::parse,
         )
+    )
+
+    protected fun timestamptekst(
+        id: String,
+        visningsnavn: String,
+        synlighet: Synlighet,
+        beskrivelse: String? = null,
+    ) = registrer(
+        Enkeltfelt(id, visningsnavn, beskrivelse, Datatype.TIMESTAMP, synlighet, null, null, { it }, { it })
     )
 
     protected fun dato(
@@ -88,6 +102,42 @@ abstract class Feltgruppe {
         transientFeltutleder: KClass<out TransientFeltutleder>? = null,
     ) = registrer(
         Enkeltfelt(id, visningsnavn, beskrivelse, Datatype.DURATION, synlighet, null, transientFeltutleder, Duration::toString, Duration::parse)
+    )
+
+    protected fun integer(
+        id: String,
+        visningsnavn: String,
+        synlighet: Synlighet,
+        beskrivelse: String? = null,
+        transientFeltutleder: KClass<out TransientFeltutleder>? = null,
+    ) = registrer(
+        Enkeltfelt(id, visningsnavn, beskrivelse, Datatype.INTEGER, synlighet, null, transientFeltutleder, Int::toString, String::toInt)
+    )
+
+    protected fun long(
+        id: String,
+        visningsnavn: String,
+        synlighet: Synlighet,
+        beskrivelse: String? = null,
+    ) = registrer(
+        Enkeltfelt(id, visningsnavn, beskrivelse, Datatype.INTEGER, synlighet, null, null, Long::toString, String::toLong)
+    )
+
+    protected fun periodeliste(
+        id: String,
+        visningsnavn: String,
+        synlighet: Synlighet,
+        beskrivelse: String? = null,
+    ) = registrer(
+        Listefelt(
+            id, visningsnavn, beskrivelse, Datatype.PERIODE, synlighet, null,
+            { "${it.fom}/${it.tom}" },
+            {
+                val deler = it.split('/')
+                require(deler.size == 2) { "Ugyldig periode: $it" }
+                Periode(LocalDate.parse(deler[0]), LocalDate.parse(deler[1]))
+            },
+        )
     )
 
     protected fun <E> kode(
@@ -115,4 +165,3 @@ abstract class Feltgruppe {
             ?: throw IllegalArgumentException("Ukjent ${kodeverk.java.simpleName}: $kode")
     }
 }
-
