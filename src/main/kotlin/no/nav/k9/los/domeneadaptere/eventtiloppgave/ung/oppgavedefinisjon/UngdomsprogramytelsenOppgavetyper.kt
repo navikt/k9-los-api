@@ -53,6 +53,8 @@ object UngdomsprogramytelsenOppgavetyper : Oppgavetypekatalog(Ungdomsprogramytel
         valgfri(Soknad.NYE_KRAV)
         valgfri(Vedtak.DATO)
         påkrevd(Vedtak.TOTRINNSKONTROLL)
+        valgfri(Saksbehandling.HASTESAK)
+        valgfri(Saksbehandling.UTENLANDSSAK)
         valgfri(Ventetid.AKTIV_ARSAK)
         valgfri(Ventetid.AKTIV_FRIST)
     }
@@ -66,6 +68,8 @@ object UngdomsprogramytelsenOppgavetyper : Oppgavetypekatalog(Ungdomsprogramytel
         valgfri(Soknad.NYE_KRAV)
         valgfri(Vedtak.DATO)
         påkrevd(Vedtak.TOTRINNSKONTROLL)
+        valgfri(Saksbehandling.HASTESAK)
+        valgfri(Saksbehandling.UTENLANDSSAK)
         valgfri(Ventetid.AKTIV_ARSAK)
         valgfri(Ventetid.AKTIV_FRIST)
     }

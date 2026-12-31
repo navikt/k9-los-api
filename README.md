@@ -29,6 +29,8 @@ oppgavedata via REST, men dette er p.t. sovende funksjonalitet.
   - Dersom det er behov for opprydning eller andre korreksjoner, kan meldingen få eventhendelsestypen satt til VASKEEVENT. Når en slik melding prosesseres vil den overskrive verdier på foregående versjon av oppgaven.
     - Vaskeeventer brukes feks til opprydning når vi finner diff ved avstemming, eller hvis vi vil henlegge behandlinger som har blit feilopprettet.
 
+Ung-sak sender aktive merknader som en liste med kodene `HASTESAK` og `UTENLANDSSAK` i feltet `merknader`. For ungdomsprogramytelsen og aktivitetspenger setter LOS oppgavefeltene `hastesak` og `utenlandssak` til `true` når den tilhørende koden finnes i listen, og til `false` ellers.
+
 # Interne arbeidsprosesser
 - Kafkalyttere (domeneadaptere.k9.eventmottak) mottar hendelser fra fagsystemene og lagrer dem i en eventjournal, og kaller deretter korresponderende oppgaveadapter.
 - Oppgavevaktmester (definert i K9Los.kt, under planlagte jobber er en prosess som leter etter meldinger som har feilet ved innlasting i oppgavemodellen, og prøver å laste dem inn på nytt.

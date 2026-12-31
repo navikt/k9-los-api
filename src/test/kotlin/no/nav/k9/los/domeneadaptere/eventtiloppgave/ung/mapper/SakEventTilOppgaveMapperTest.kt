@@ -5,10 +5,12 @@ import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.containsOnly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import com.fasterxml.jackson.databind.node.ObjectNode
 import io.mockk.every
 import io.mockk.mockk
 import no.nav.k9.los.domeneadaptere.eventlager.EventLagret
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakMerknadType
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.kodeverk.UngOppgavetypenavn
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.oppgavedefinisjon.UngdomsprogramytelsenFelter
 import no.nav.k9.los.infrastruktur.utils.LosObjectMapper
@@ -118,6 +120,38 @@ private fun feltverdier(event: UngSakEventDto, forrige: OppgaveV3? = null): List
     SakEventTilOppgaveMapper.lagOppgaveDto(lagEventLagret(event), forrige, 1).dto.feltverdier
 
 class SakEventTilOppgaveMapperTest {
+
+    @Test
+    fun `ordinær og klage får merknader fra gjeldende event`() {
+        for (behandlingstype in listOf(BehandlingType.FØRSTEGANGSSØKNAD, BehandlingType.KLAGE)) {
+            val event = lagEvent(behandlingTypeKode = behandlingstype.kode)
+            val medMerknader = feltverdier(
+                event.copy(
+                    eventHendelse = EventHendelse.ENDRET_BEHANDLINGMERKNAD,
+                    merknader = listOf(UngSakMerknadType.HASTESAK, UngSakMerknadType.UTENLANDSSAK),
+                )
+            )
+            assertThat(medMerknader.verdiFor("hastesak")).isEqualTo("true")
+            assertThat(medMerknader.verdiFor("utenlandssak")).isEqualTo("true")
+
+            val utenMerknader = feltverdier(event, forrigeOppgave("hastesak" to "true", "utenlandssak" to "true"))
+            assertThat(utenMerknader.verdiFor("hastesak")).isEqualTo("false")
+            assertThat(utenMerknader.verdiFor("utenlandssak")).isEqualTo("false")
+        }
+    }
+
+    @Test
+    fun `lagret event uten merknadsfelt kan fortsatt mappes`() {
+        val eventLagret = lagEventLagret(lagEvent())
+        val json = LosObjectMapper.instance.readTree(eventLagret.eventJson) as ObjectNode
+        json.remove("merknader")
+        val verdier = SakEventTilOppgaveMapper.lagOppgaveDto(
+            eventLagret.copy(eventJson = json.toString()), null, 1
+        ).dto.feltverdier
+
+        assertThat(verdier.verdiFor("hastesak")).isEqualTo("false")
+        assertThat(verdier.verdiFor("utenlandssak")).isEqualTo("false")
+    }
 
     @Test
     fun `kaster når ytelsen ikke er ungdomsprogramytelsen`() {

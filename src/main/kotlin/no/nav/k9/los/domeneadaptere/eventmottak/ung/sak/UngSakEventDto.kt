@@ -60,4 +60,10 @@ data class UngSakEventDto(
 
     val behandlingstidFrist: LocalDate? = null,
     val behandlingsårsaker: List<String> = emptyList(),
+    val merknader: List<UngSakMerknadType> = emptyList(),
 )
+
+enum class UngSakMerknadType {
+    HASTESAK,
+    UTENLANDSSAK,
+}

@@ -9,6 +9,7 @@ import io.mockk.every
 import io.mockk.mockk
 import no.nav.k9.los.domeneadaptere.eventlager.EventLagret
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakMerknadType
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpBehandlendeEnhet
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypenavn
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.oppgavedefinisjon.AktivitetspengerFelter
@@ -124,6 +125,21 @@ private fun feltverdier(event: UngSakEventDto, forrige: OppgaveV3? = null): List
     SakEventTilOppgaveMapper.lagOppgaveDto(lagEventLagret(event), forrige, 1).dto.feltverdier
 
 class SakEventTilOppgaveMapperTest {
+
+    @Test
+    fun `merknader mappes uavhengig av hverandre for både del 1 og del 2`() {
+        for (steg in listOf(BehandlingStegType.NAV_KONTOR_FORESLÅ_VILKÅR, BehandlingStegType.FORESLÅ_VEDTAK)) {
+            val event = lagEvent(behandlingSteg = steg.kode, eventHendelse = EventHendelse.ENDRET_BEHANDLINGMERKNAD)
+
+            val hastesak = feltverdier(event.copy(merknader = listOf(UngSakMerknadType.HASTESAK)))
+            assertThat(hastesak.verdiFor("hastesak")).isEqualTo("true")
+            assertThat(hastesak.verdiFor("utenlandssak")).isEqualTo("false")
+
+            val utenlandssak = feltverdier(event.copy(merknader = listOf(UngSakMerknadType.UTENLANDSSAK)))
+            assertThat(utenlandssak.verdiFor("hastesak")).isEqualTo("false")
+            assertThat(utenlandssak.verdiFor("utenlandssak")).isEqualTo("true")
+        }
+    }
 
     // --- lagOppgaveDto: guards og innsendingstype ---
 
