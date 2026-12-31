@@ -3,6 +3,7 @@ package no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.mapper
 import no.nav.k9.los.domeneadaptere.eventlager.EventLagret
 import no.nav.k9.los.domeneadaptere.eventlager.Fagsystem
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakMerknadType
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.kodeverk.AvpOppgavetypenavn
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.oppgavedefinisjon.AktivitetspengerFelter.Aksjonspunkt
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.avp.oppgavedefinisjon.AktivitetspengerFelter.Behandling
@@ -203,6 +204,8 @@ object SakEventTilOppgaveMapper {
         }
 
         verdier[Saksbehandling.LIGGER_HOS_BESLUTTER] = erTilBeslutter(event)
+        verdier[Saksbehandling.UTENLANDSSAK] = UngSakMerknadType.UTENLANDSSAK in event.merknader
+        verdier[Saksbehandling.HASTESAK] = UngSakMerknadType.HASTESAK in event.merknader
         verdier[Saksbehandling.HELAUTOMATISK] = event.aksjonspunktTilstander.none {
             val definisjon = it.definisjon()
             val gjelderOppgavetype = when (oppgavetype) {

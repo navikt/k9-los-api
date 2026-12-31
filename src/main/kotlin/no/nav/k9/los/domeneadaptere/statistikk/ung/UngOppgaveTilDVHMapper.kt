@@ -38,7 +38,7 @@ class UngOppgaveTilDVHMapper {
             behandlingStatusBeskrivelse = behandlingstatus?.navn,
             resultat = resultattype?.kode,
             resultatBeskrivelse = resultattype?.navn,
-            utenlandssak = null, // TODO
+            utenlandssak = oppgave.hentVerdi(UngdomsprogramytelsenFelter.Saksbehandling.UTENLANDSSAK.id)?.toBoolean(),
             beslutter = oppgave.hentVerdi(UngdomsprogramytelsenFelter.Saksbehandling.ANSVARLIG_BESLUTTER.id),
             saksbehandler = oppgave.hentVerdi(UngdomsprogramytelsenFelter.Saksbehandling.ANSVARLIG_SAKSBEHANDLER.id),
             ansvarligEnhetKode = oppgave.hentVerdi(UngdomsprogramytelsenFelter.Vedtak.BEHANDLENDE_ENHET.id), //dvh kaller fagsystemets behandlende enhet for ansvarlig enhet. De utleder en egen behandlende enhet baser på ansvarlig saksbehandlers enhetstilhørighet

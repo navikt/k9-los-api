@@ -12,6 +12,7 @@ import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.oppgavedefinisjon.Ungdom
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.oppgavedefinisjon.UngdomsprogramytelsenFelter.Ventetid
 import no.nav.k9.los.domeneadaptere.eventtiloppgave.ung.oppgavedefinisjon.UngdomsprogramytelsenOppgavetyper
 import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakEventDto
+import no.nav.k9.los.domeneadaptere.eventmottak.ung.sak.UngSakMerknadType
 import no.nav.k9.los.oppgavedefinisjon.Oppgavestatus
 import no.nav.k9.los.oppgavedefinisjon.typesikker.Feltverdier
 import no.nav.k9.los.oppgavedefinisjon.typesikker.hent
@@ -173,6 +174,8 @@ object SakEventTilOppgaveMapper {
         verdier[Vedtak.BEHANDLENDE_ENHET] = event.behandlendeEnhet
 
         verdier[Saksbehandling.LIGGER_HOS_BESLUTTER] = erTilBeslutter(event)
+        verdier[Saksbehandling.UTENLANDSSAK] = UngSakMerknadType.UTENLANDSSAK in event.merknader
+        verdier[Saksbehandling.HASTESAK] = UngSakMerknadType.HASTESAK in event.merknader
         verdier[Saksbehandling.HELAUTOMATISK] = event.aksjonspunktTilstander.none {
             it.status == AksjonspunktStatus.UTFØRT && !it.definisjon().erAutopunkt()
         }

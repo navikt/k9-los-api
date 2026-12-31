@@ -59,7 +59,7 @@ class AktivitetspengerOppgavesøk : Oppgavesøk {
         oppgavestatus = KodeOgNavnDto(oppgave.status.kode, oppgave.status.visningsnavn),
         behandlingsstatus = oppgave.hent(AktivitetspengerFelter.Behandling.STATUS)?.tilDto(),
         oppgavebehandlingsUrl = oppgave.getOppgaveBehandlingsurl(),
-        hastesak = false,
+        hastesak = oppgave.hent(AktivitetspengerFelter.Saksbehandling.HASTESAK) == true,
     )
 
     private fun query(felt: Felt<*>, operator: EksternFeltverdiOperator, verdi: List<String>) = OppgaveQuery(

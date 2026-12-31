@@ -60,7 +60,7 @@ class UngOppgavesøk : Oppgavesøk {
         oppgavestatus = KodeOgNavnDto(oppgave.status.kode, oppgave.status.visningsnavn),
         behandlingsstatus = oppgave.hent(UngdomsprogramytelsenFelter.Behandling.STATUS)?.tilDto(),
         oppgavebehandlingsUrl = oppgave.getOppgaveBehandlingsurl(),
-        hastesak = false,
+        hastesak = oppgave.hent(UngdomsprogramytelsenFelter.Saksbehandling.HASTESAK) == true,
     )
 
     private fun query(felt: Felt<*>, operator: EksternFeltverdiOperator, verdi: List<String>) = OppgaveQuery(

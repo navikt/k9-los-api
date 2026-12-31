@@ -89,6 +89,7 @@ object AktivitetspengerFelter : Feltkatalog(Områder.AKTIVITETSPENGER) {
             "tidFørsteGangHosBeslutter", "Tidspunkt oppgaven gikk til beslutter første gang", OVER_STREKEN,
         )
         val HELAUTOMATISK = boolean("helautomatisk", "Helautomatisk behandlet", OVER_STREKEN)
+        val HASTESAK = boolean("hastesak", "Hastesak", OVER_STREKEN)
         val UTENLANDSSAK = boolean("utenlandssak", "Utenlandssak", OVER_STREKEN)
     }
 

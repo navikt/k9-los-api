@@ -54,7 +54,8 @@ object AktivitetspengerOppgavetyper : Oppgavetypekatalog(AktivitetspengerFelter)
         valgfri(Soknad.NYE_KRAV)
         valgfri(Vedtak.DATO)
         påkrevd(Vedtak.TOTRINNSKONTROLL)
-        valgfri(Saksbehandling.UTENLANDSSAK) //TODO: mangler fra ung-sak
+        valgfri(Saksbehandling.HASTESAK)
+        valgfri(Saksbehandling.UTENLANDSSAK)
         valgfri(Ventetid.AKTIV_ARSAK)
         valgfri(Ventetid.AKTIV_FRIST)
     }
@@ -68,7 +69,8 @@ object AktivitetspengerOppgavetyper : Oppgavetypekatalog(AktivitetspengerFelter)
         valgfri(Soknad.NYE_KRAV)
         valgfri(Vedtak.DATO)
         påkrevd(Vedtak.TOTRINNSKONTROLL)
-        valgfri(Saksbehandling.UTENLANDSSAK) //TODO: mangler fra ung-sak
+        valgfri(Saksbehandling.HASTESAK)
+        valgfri(Saksbehandling.UTENLANDSSAK)
         valgfri(Ventetid.AKTIV_ARSAK)
         valgfri(Ventetid.AKTIV_FRIST)
     }

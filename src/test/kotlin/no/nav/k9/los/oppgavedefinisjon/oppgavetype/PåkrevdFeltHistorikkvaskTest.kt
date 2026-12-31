@@ -84,7 +84,7 @@ class PåkrevdFeltHistorikkvaskTest : AbstractK9LosIntegrationTest() {
     fun `felt som blir påkrevd uten defaultverdi bestiller historikkvask for oppgaver som mangler verdien`() {
         prosesserOppgave()
 
-        oppgavetypeTjeneste.oppdater(oppgavetyperMedPåkrevdFelt(AktivitetspengerFelter.Saksbehandling.UTENLANDSSAK.id))
+        oppgavetypeTjeneste.oppdater(oppgavetyperMedPåkrevdFelt(AktivitetspengerFelter.Saksbehandling.TID_FORSTE_GANG_HOS_BESLUTTER.id))
 
         assertThat(eventRepository.hentAntallHistorikkvaskbestillinger()).isEqualTo(1L)
     }
@@ -150,7 +150,7 @@ class PåkrevdFeltHistorikkvaskTest : AbstractK9LosIntegrationTest() {
 
     private fun verifiserHistorikkvaskbestilling(nyttFelt: Boolean) {
         prosesserOppgave()
-        val feltId = AktivitetspengerFelter.Saksbehandling.UTENLANDSSAK.id
+        val feltId = AktivitetspengerFelter.Saksbehandling.TID_FORSTE_GANG_HOS_BESLUTTER.id
         val oppgavetyper = oppgavetyperMedPåkrevdFelt(feltId)
         if (nyttFelt) {
             oppgavetypeTjeneste.oppdater(
